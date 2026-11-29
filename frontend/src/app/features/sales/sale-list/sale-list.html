@@ -1,0 +1,49 @@
+<app-page-header [title]="'sales.title' | t" [subtitle]="'sales.subtitle' | t">
+  @if (auth.has('SALE_CREATE')) { <a class="btn btn-primary" routerLink="/pos"><app-icon name="cart" /> {{ 'nav.pos' | t }}</a> }
+</app-page-header>
+
+<div class="toolbar">
+  <input class="search" type="search" [placeholder]="'sales.search' | t" (input)="onSearch($any($event.target).value)">
+  <div class="filters">
+    <select (change)="setStatus($any($event.target).value)" [attr.aria-label]="'common.status' | t">
+      <option value="">{{ 'common.allStatuses' | t }}</option>
+      @for (s of statuses; track s) { <option [value]="s">{{ 'status.' + s | t }}</option> }
+    </select>
+    <input type="date" (change)="setFrom($any($event.target).value)" [attr.aria-label]="'common.from' | t">
+    <input type="date" (change)="setTo($any($event.target).value)" [attr.aria-label]="'common.to' | t">
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty"><span class="icon">🧾</span>{{ 'sales.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr>
+            @if (!auth.branchId()) { <th>{{ 'inventory.branch' | t }}</th> }
+            <th>{{ 'sales.number' | t }}</th><th>{{ 'common.date' | t }}</th><th>{{ 'sales.customer' | t }}</th>
+            <th class="hide-tablet-down">{{ 'sales.cashier' | t }}</th><th>{{ 'common.status' | t }}</th><th class="num">{{ 'common.total' | t }}</th>
+          </tr></thead>
+          <tbody>
+            @for (s of d.items; track s.id) {
+              <tr class="clickable" [routerLink]="[s.id]">
+                @if (!auth.branchId()) { <td [attr.data-label]="'inventory.branch' | t">{{ branchName(s.branchId) }}</td> }
+                <td [attr.data-label]="'sales.number' | t"><a [routerLink]="[s.id]" class="mono strong">{{ s.saleNumber }}</a></td>
+                <td [attr.data-label]="'common.date' | t" class="nowrap">{{ s.createdAt | dt }}</td>
+                <td [attr.data-label]="'sales.customer' | t">{{ s.customerName || ('sales.walkIn' | t) }}</td>
+                <td [attr.data-label]="'sales.cashier' | t" class="hide-tablet-down">{{ s.cashierName }}</td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="s.status" /></td>
+                <td [attr.data-label]="'common.total' | t" class="num strong">{{ s.total | money }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>

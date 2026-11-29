@@ -1,0 +1,101 @@
+<app-page-header [title]="'inventory.title' | t" [subtitle]="'inventory.subtitle' | t">
+  <a class="btn" routerLink="transfers"><app-icon name="truck" /> {{ 'transfers.title' | t }}</a>
+  <a class="btn" routerLink="conversions"><app-icon name="refresh" /> {{ 'conversion.title' | t }}</a>
+  <a class="btn" routerLink="movements"><app-icon name="refresh" /> {{ 'inventory.movements' | t }}</a>
+</app-page-header>
+
+<div class="toolbar">
+  <input class="search" type="search" [placeholder]="'inventory.search' | t" (input)="onSearch($any($event.target).value)">
+  <div class="seg" role="group">
+    <button type="button" [class.on]="filter() === 'all'" (click)="setFilter('all')">{{ 'common.all' | t }}</button>
+    <button type="button" [class.on]="filter() === 'low'" (click)="setFilter('low')">{{ 'status.LOW_STOCK' | t }}</button>
+    <button type="button" [class.on]="filter() === 'out'" (click)="setFilter('out')">{{ 'status.OUT_OF_STOCK' | t }}</button>
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty"><span class="icon">📋</span>{{ 'inventory.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead>
+            <tr>
+              @if (!auth.branchId()) { <th>{{ 'inventory.branch' | t }}</th> }
+              <th>{{ 'products.sku' | t }}</th><th>{{ 'inventory.product' | t }}</th><th class="num">{{ 'inventory.onHand' | t }}</th>
+              <th class="num hide-tablet-down">{{ 'inventory.reserved' | t }}</th><th class="num">{{ 'inventory.available' | t }}</th>
+              <th class="num hide-tablet-down">{{ 'inventory.min' | t }}</th><th class="num hide-tablet-down">{{ 'inventory.value' | t }}</th>
+              <th>{{ 'common.status' | t }}</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of d.items; track i.branchId + i.productId) {
+              <tr>
+                @if (!auth.branchId()) { <td [attr.data-label]="'inventory.branch' | t">{{ branchName(i.branchId) }}</td> }
+                <td [attr.data-label]="'products.sku' | t" class="mono">{{ i.sku }}</td>
+                <td [attr.data-label]="'inventory.product' | t" class="strong">{{ i.productName }}</td>
+                <td [attr.data-label]="'inventory.onHand' | t" class="num">{{ i.quantityOnHand | num }}@if (i.productType === 'WHOLESALE') {
+                  <div class="muted small">{{ 'inventory.casesLine' | t: { cases: i.caseOnHand, units: i.caseUnits } }}</div>
+                }</td>
+                <td [attr.data-label]="'inventory.reserved' | t" class="num hide-tablet-down">{{ i.reservedQuantity | num }}</td>
+                <td [attr.data-label]="'inventory.available' | t" class="num">{{ i.availableQuantity | num }}</td>
+                <td [attr.data-label]="'inventory.min' | t" class="num hide-tablet-down">{{ i.minStockLevel | num }}</td>
+                <td [attr.data-label]="'inventory.value' | t" class="num hide-tablet-down">{{ i.stockValue | money }}</td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="i.status" /></td>
+                <td class="actions">
+                  <ng-container *appCan="'INVENTORY_ADJUST'">
+                    @if (auth.branchId()) {
+                    <button type="button" class="btn btn-sm" (click)="open('in', i)"><app-icon name="plus" [size]="16" /> {{ 'inventory.stockIn' | t }}</button>
+                    <button type="button" class="btn btn-sm" (click)="open('out', i)"><app-icon name="minus" [size]="16" /> {{ 'inventory.stockOut' | t }}</button>
+                    <button type="button" class="btn btn-sm" (click)="open('adjust', i)">{{ 'inventory.adjust' | t }}</button>
+                    <button type="button" class="btn btn-sm btn-ghost" (click)="open('min', i)" [attr.title]="'inventory.minLevel' | t"><app-icon name="alert" [size]="16" /></button>
+                    @if (i.productType === 'WHOLESALE') {
+                      <button type="button" class="btn btn-sm" (click)="open('caseIn', i)"><app-icon name="plus" [size]="16" /> {{ 'inventory.caseIn' | t }}</button>
+                      <button type="button" class="btn btn-sm" (click)="open('caseAdjust', i)">{{ 'inventory.caseAdjust' | t }}</button>
+                    }
+                    }
+                  </ng-container>
+                  <ng-container *appCan="'INVENTORY_CONVERT'">
+                    @if (auth.branchId() && i.productType === 'WHOLESALE') {
+                      <a class="btn btn-sm btn-primary" routerLink="conversions" [queryParams]="{ product: i.productId }"><app-icon name="refresh" [size]="16" /> {{ 'conversion.convert' | t }}</a>
+                    }
+                  </ng-container>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>
+
+@if (action(); as a) {
+  <app-modal [title]="('inventory.action.' + a.type) | t" size="sm" (closed)="action.set(null)">
+    <p class="muted"><span class="strong">{{ a.item.productName }}</span> · <span class="mono">{{ a.item.sku }}</span><br>@if (a.type === 'caseIn' || a.type === 'caseAdjust') { {{ 'inventory.currentCases' | t: { n: a.item.caseOnHand, u: a.item.caseUnits } }} } @else { {{ 'inventory.currentQty' | t: { n: a.item.quantityOnHand } }} }</p>
+    <form id="stockForm" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field">
+        <label for="qty" class="req">{{ (a.type === 'adjust' ? 'inventory.newQty' : a.type === 'caseAdjust' ? 'inventory.newCases' : a.type === 'caseIn' ? 'inventory.cases' : a.type === 'min' ? 'inventory.minLevel' : 'inventory.quantity') | t }}</label>
+        <input id="qty" type="number" min="0" step="1" inputmode="numeric" formControlName="quantity">
+      </div>
+      @if (a.type === 'in' || a.type === 'caseIn') {
+        <div class="field"><label for="cost" class="req">{{ (a.type === 'caseIn' ? 'inventory.caseCost' : 'inventory.unitCost') | t }}</label><input id="cost" type="number" min="0" step="0.01" inputmode="decimal" formControlName="unitCost"></div>
+      }
+      @if (a.type === 'in' || a.type === 'out' || a.type === 'caseIn') {
+        <div class="field"><label for="ref">{{ 'inventory.reference' | t }}</label><input id="ref" type="text" formControlName="reference"></div>
+      }
+      @if (a.type === 'out' || a.type === 'adjust' || a.type === 'caseAdjust') {
+        <div class="field"><label for="rs" [class.req]="a.type === 'adjust' || a.type === 'caseAdjust'">{{ 'inventory.reason' | t }}</label><input id="rs" type="text" formControlName="reason"></div>
+      }
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="action.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="stockForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}

@@ -1,0 +1,4 @@
+:host { display: block; }
+.pager { padding: 0 16px 16px; }
+.pos { color: var(--success); }
+.neg { color: var(--danger); }

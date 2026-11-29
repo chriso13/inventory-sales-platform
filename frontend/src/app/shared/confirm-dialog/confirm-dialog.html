@@ -1,0 +1,9 @@
+<app-modal [title]="title()" size="sm" (closed)="cancelled.emit()">
+  <p class="message">{{ message() }}</p>
+  <ng-container slot="footer">
+    <button type="button" class="btn" (click)="cancelled.emit()">{{ 'common.cancel' | t }}</button>
+    <button type="button" class="btn" [class.btn-danger]="danger()" [class.btn-primary]="!danger()" [disabled]="busy()" (click)="confirmed.emit()">
+      {{ confirmLabel() || ('common.confirm' | t) }}
+    </button>
+  </ng-container>
+</app-modal>

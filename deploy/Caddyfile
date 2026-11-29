@@ -1,0 +1,9 @@
+# Caddy terminates HTTPS and forwards everything to the frontend container (which serves the app and proxies /api to the gateway).
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy frontend:80
+}

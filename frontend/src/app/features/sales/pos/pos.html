@@ -1,0 +1,133 @@
+<div class="pos">
+  <section class="products">
+    <h1 class="title">{{ 'nav.pos' | t }}</h1>
+    <div class="searchbar">
+      <app-icon name="search" />
+      <input #q type="search" [placeholder]="'pos.search' | t" (input)="search(q.value)" (keydown.enter)="onEnter(q)" autofocus>
+    </div>
+
+    @if (loading() && catalog().length === 0) {
+      <div class="loading"><span class="spinner"></span></div>
+    } @else if (catalog().length === 0) {
+      <div class="empty card">{{ 'pos.noProducts' | t }}</div>
+    } @else {
+      <div class="tiles">
+        @for (p of catalog(); track p.productId) {
+          @if (byCase(p)) {
+            <div class="tile wholesale">
+              <app-product-thumb class="timg" [url]="p.imageUrl" [name]="p.name" />
+              <span class="tname">{{ p.name }}</span>
+              <span class="tsku mono">{{ p.sku }}</span>
+              <button type="button" class="opt" [class.sold-out]="available(p, 'CASE') === 0" [disabled]="available(p, 'CASE') === 0" (click)="add(p, 'CASE')">
+                <span class="olabel">{{ 'pos.perCase' | t: { n: p.unitsPerCase ?? 0 } }}</span>
+                <span class="oprice">{{ (p.casePrice ?? 0) | money }}</span>
+                @if (available(p, 'CASE') !== null) {
+                  <span class="tstock" [class.low]="available(p, 'CASE')! <= 2">{{ available(p, 'CASE') === 0 ? ('pos.soldOut' | t) : ('pos.casesInStock' | t: { n: available(p, 'CASE') ?? 0 }) }}</span>
+                }
+              </button>
+              <button type="button" class="opt" [class.sold-out]="available(p) === 0" [disabled]="available(p) === 0" (click)="add(p)">
+                <span class="olabel">{{ 'pos.perUnit' | t }}</span>
+                <span class="oprice">{{ p.sellingPrice | money }}</span>
+                @if (available(p) !== null) {
+                  <span class="tstock" [class.low]="available(p)! <= 5">{{ available(p) === 0 ? ('pos.soldOut' | t) : ('pos.inStock' | t: { n: available(p) ?? 0 }) }}</span>
+                }
+              </button>
+            </div>
+          } @else {
+          <button type="button" class="tile" [class.sold-out]="available(p) === 0" [disabled]="available(p) === 0" (click)="add(p)">
+            <app-product-thumb class="timg" [url]="p.imageUrl" [name]="p.name" />
+            <span class="tname">{{ p.name }}</span>
+            <span class="tsku mono">{{ p.sku }}</span>
+            @if (available(p) !== null) {
+              <span class="tstock" [class.low]="available(p)! <= 5">{{ available(p) === 0 ? ('pos.soldOut' | t) : ('pos.inStock' | t: { n: available(p) ?? 0 }) }}</span>
+            }
+            <span class="tprice">{{ p.sellingPrice | money }}</span>
+            @if (p.tiers && p.tiers.length > 0) {
+              <span class="tsku">{{ 'pos.tierFrom' | t: { n: p.tiers[0].minQuantity, price: (p.tiers[0].unitPrice | money) } }}</span>
+            }
+          </button>
+          }
+        }
+      </div>
+      @if (hasMore()) {
+        <div class="more"><button type="button" class="btn" [disabled]="loading()" (click)="loadMore()">@if (loading()) { <span class="spinner"></span> } {{ 'pos.loadMore' | t }}</button></div>
+      }
+    }
+  </section>
+
+  <aside class="cart card" [class.open]="cartOpen()" aria-label="Cart">
+    <header class="cart-head">
+      <h2>{{ 'pos.cart' | t }} <span class="badge">{{ count() }}</span></h2>
+      <div class="cluster">
+        @if (cart().length > 0) { <button type="button" class="btn btn-sm btn-ghost" (click)="clear()">{{ 'pos.clear' | t }}</button> }
+        <button type="button" class="btn btn-ghost btn-icon only-tablet-down" (click)="cartOpen.set(false)" aria-label="Close"><app-icon name="close" /></button>
+      </div>
+    </header>
+
+    <div class="cart-body">
+      @if (cart().length === 0) {
+        <div class="empty"><span class="icon">🛒</span>{{ 'pos.emptyCart' | t }}</div>
+      } @else {
+        <ul class="lines">
+          @for (l of cart(); track l.item.productId + l.unit) {
+            <li>
+              <app-product-thumb class="limg" [url]="l.item.imageUrl" [name]="l.item.name" />
+              <div class="info">
+                <div class="strong">{{ l.item.name }}@if (l.unit === 'CASE') { <span class="badge">{{ 'pos.perCase' | t: { n: l.item.unitsPerCase ?? 0 } }}</span> }</div>
+                <div class="muted small">{{ unitPrice(l) | money }} · <span class="mono">{{ l.item.sku }}</span>@if (available(l.item, l.unit) !== null) { · {{ (l.unit === 'CASE' ? 'pos.casesInStock' : 'pos.inStock') | t: { n: available(l.item, l.unit) ?? 0 } }} }</div>
+              </div>
+              <div class="qty">
+                <button type="button" class="btn btn-sm btn-icon" (click)="setQty(l, l.quantity - 1)" aria-label="-"><app-icon name="minus" [size]="16" /></button>
+                <input type="number" min="1" [value]="l.quantity" (change)="setQty(l, +$any($event.target).value)" inputmode="numeric" aria-label="Quantity">
+                <button type="button" class="btn btn-sm btn-icon" (click)="setQty(l, l.quantity + 1)" aria-label="+"><app-icon name="plus" [size]="16" /></button>
+              </div>
+              <div class="line-total">{{ unitPrice(l) * l.quantity | money }}</div>
+              <button type="button" class="btn btn-sm btn-ghost btn-icon" (click)="remove(l)" [attr.aria-label]="'common.delete' | t"><app-icon name="trash" [size]="16" /></button>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (canPickCustomer) {
+        <div class="field cust">
+          <label for="cust">{{ 'sales.customer' | t }}</label>
+          @if (customer(); as c) {
+            <div class="chosen"><span class="strong">{{ c.displayName }}</span><button type="button" class="btn btn-sm btn-ghost" (click)="unpick()">{{ 'common.change' | t }}</button></div>
+          } @else {
+            <input id="cust" type="search" [placeholder]="'pos.customerSearch' | t" (input)="searchCustomer($any($event.target).value)" autocomplete="off">
+            @if (customerResults().length > 0) {
+              <ul class="results">
+                @for (c of customerResults(); track c.id) {
+                  <li><button type="button" (click)="pick(c)"><span class="strong">{{ c.displayName }}</span> <span class="muted small">{{ c.customerNumber }}</span></button></li>
+                }
+              </ul>
+            }
+            <span class="hint">{{ 'sales.walkIn' | t }}</span>
+          }
+        </div>
+      }
+      <div class="grid-2 small-fields">
+        <div class="field"><label for="disc">{{ 'sales.discount' | t }}</label><input id="disc" type="number" min="0" step="0.01" inputmode="decimal" [value]="discount()" (input)="setDiscount($any($event.target).value)"></div>
+        <div class="field"><label for="nts">{{ 'common.notes' | t }}</label><input id="nts" type="text" maxlength="500" [value]="notes()" (input)="notes.set($any($event.target).value)"></div>
+      </div>
+    </div>
+
+    <footer class="cart-foot">
+      <dl class="totals">
+        <dt>{{ 'sales.subtotal' | t }}</dt><dd>{{ subtotal() | money }}</dd>
+        @if (discountApplied() > 0) { <dt>{{ 'sales.discount' | t }}</dt><dd>− {{ discountApplied() | money }}</dd> }
+        <dt class="grand">{{ 'common.total' | t }}</dt><dd class="grand">{{ total() | money }}</dd>
+      </dl>
+      <p class="muted small">{{ 'pos.taxNote' | t }}</p>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <button type="button" class="btn btn-primary btn-lg btn-block" [disabled]="cart().length === 0 || busy()" (click)="checkout()">
+        @if (busy()) { <span class="spinner"></span> } {{ 'pos.checkout' | t }}
+      </button>
+    </footer>
+  </aside>
+
+  <button type="button" class="cart-fab only-tablet-down" (click)="cartOpen.set(true)">
+    <app-icon name="cart" /> <span>{{ 'pos.cart' | t }} · {{ count() }}</span> <strong>{{ total() | money }}</strong>
+  </button>
+  @if (cartOpen()) { <div class="sheet-scrim only-tablet-down" (click)="cartOpen.set(false)"></div> }
+</div>

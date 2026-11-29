@@ -1,0 +1,14 @@
+:host { display: block; }
+.sums { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 14px; }
+.value.sm { font-size: 1.15rem; }
+.ok { color: var(--success); }
+.warn { color: var(--warning); }
+.bad { color: var(--danger); }
+.err { color: var(--danger); }
+.change { font-size: 1.05rem; }
+.methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 8px 0 14px; }
+.methods button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 10px; cursor: pointer; font: inherit; font-weight: 600;
+  background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: var(--radius);
+}
+.methods button.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }

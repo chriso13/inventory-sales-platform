@@ -1,0 +1,42 @@
+<div class="wrap">
+  <aside class="hero">
+    <div class="hero-inner">
+      <svg class="mark" width="64" height="64" viewBox="0 0 120 120" role="img" aria-label="Chrisoflow"><rect x="4" y="4" width="112" height="112" rx="28" fill="#F4A62A"/><path d="M80 40 A28 28 0 1 0 80 80" fill="none" stroke="#0E3B43" stroke-width="12" stroke-linecap="round"/><circle cx="86" cy="60" r="8" fill="#FFFFFF"/></svg>
+      <h1>Chriso<b>flow</b></h1>
+      <p>{{ 'login.tagline' | t }}</p>
+      <ul>
+        <li><app-icon name="cart" [size]="18" /> {{ 'login.f1' | t }}</li>
+        <li><app-icon name="stock" [size]="18" /> {{ 'login.f2' | t }}</li>
+        <li><app-icon name="chart" [size]="18" /> {{ 'login.f3' | t }}</li>
+      </ul>
+    </div>
+  </aside>
+
+  <section class="panel">
+    <div class="tools">
+      <button type="button" class="chip" (click)="toggleLang()"><app-icon name="globe" [size]="16" /> {{ i18n.lang() === 'en' ? 'EN' : 'FR' }}</button>
+      <button type="button" class="chip" (click)="theme.toggle()" [attr.aria-label]="'nav.theme' | t"><app-icon [name]="theme.dark() ? 'sun' : 'moon'" [size]="16" /></button>
+    </div>
+    <form class="card form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <h2>{{ 'login.title' | t }}</h2>
+      <p class="muted">{{ 'login.subtitle' | t }}</p>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field">
+        <label for="username">{{ 'login.username' | t }}</label>
+        <input id="username" type="text" formControlName="username" autocomplete="username" autocapitalize="none" autofocus
+               [class.invalid]="form.controls.username.touched && form.controls.username.invalid">
+      </div>
+      <div class="field">
+        <label for="password">{{ 'login.password' | t }}</label>
+        <div class="pw">
+          <input id="password" [type]="show() ? 'text' : 'password'" formControlName="password" autocomplete="current-password"
+                 [class.invalid]="form.controls.password.touched && form.controls.password.invalid">
+          <button type="button" class="btn btn-ghost btn-sm" (click)="show.set(!show())">{{ (show() ? 'login.hide' : 'login.show') | t }}</button>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="busy()">
+        @if (busy()) { <span class="spinner"></span> } {{ 'login.submit' | t }}
+      </button>
+    </form>
+  </section>
+</div>

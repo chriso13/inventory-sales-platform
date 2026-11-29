@@ -1,0 +1,45 @@
+<app-page-header [title]="'ar.title' | t" [subtitle]="'ar.subtitle' | t">
+  <a class="btn" routerLink="..">{{ 'common.back' | t }}</a>
+</app-page-header>
+
+<div class="toolbar">
+  <div class="filters">
+    <label for="asof">{{ 'ar.asOf' | t }}</label>
+    <input id="asof" type="date" [value]="data()?.asOf ?? ''" (change)="load($any($event.target).value)">
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.customers.length === 0) {
+      <div class="empty"><span class="icon">✅</span>{{ 'ar.empty' | t }}</div>
+    } @else {
+      <p class="muted small" style="padding:0 16px">{{ (d.allBranches ? 'ar.scopeAll' : 'ar.scopeBranch') | t }}</p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th>{{ 'ar.customer' | t }}</th>
+            <th class="num">{{ 'ap.bucket.notDue' | t }}</th><th class="num">{{ 'ap.bucket.d30' | t }}</th><th class="num">{{ 'ap.bucket.d60' | t }}</th>
+            <th class="num">{{ 'ap.bucket.d90' | t }}</th><th class="num">{{ 'ap.bucket.over90' | t }}</th><th class="num">{{ 'ap.total' | t }}</th>
+          </tr></thead>
+          <tbody>
+            @for (r of d.customers; track r.accountId) {
+              <tr>
+                <td class="strong"><a [routerLink]="['../accounts', r.accountId]">{{ r.customerName }}</a> <span class="muted small">({{ r.purchases }})</span></td>
+                <td class="num">{{ r.notDue | money }}</td><td class="num">{{ r.days1to30 | money }}</td><td class="num">{{ r.days31to60 | money }}</td>
+                <td class="num">{{ r.days61to90 | money }}</td><td class="num">{{ r.over90 | money }}</td><td class="num strong">{{ r.total | money }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot><tr>
+            <th>{{ 'ap.totalIn' | t }}</th>
+            <th class="num">{{ d.totals.notDue | money }}</th><th class="num">{{ d.totals.days1to30 | money }}</th><th class="num">{{ d.totals.days31to60 | money }}</th>
+            <th class="num">{{ d.totals.days61to90 | money }}</th><th class="num">{{ d.totals.over90 | money }}</th><th class="num">{{ d.totals.total | money }}</th>
+          </tr></tfoot>
+        </table>
+      </div>
+    }
+  }
+</div>

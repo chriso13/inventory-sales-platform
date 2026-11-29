@@ -1,0 +1,142 @@
+<app-page-header [title]="'users.title' | t" [subtitle]="'users.subtitle' | t">
+  <button type="button" class="btn btn-primary" (click)="openEdit(null)"><app-icon name="plus" /> {{ 'users.add' | t }}</button>
+</app-page-header>
+
+<div class="toolbar">
+  <input class="search" type="search" [placeholder]="'users.search' | t" (input)="onSearch($any($event.target).value)">
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty">{{ 'common.noData' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr><th>{{ 'users.username' | t }}</th><th>{{ 'users.fullName' | t }}</th><th class="hide-tablet-down">{{ 'common.email' | t }}</th><th>{{ 'users.roles' | t }}</th>@if (showBranches()) { <th>{{ 'users.branch' | t }}</th> }<th>{{ 'common.status' | t }}</th><th></th></tr></thead>
+          <tbody>
+            @for (u of d.items; track u.id) {
+              <tr>
+                <td [attr.data-label]="'users.username' | t" class="mono strong">{{ u.username }}</td>
+                <td [attr.data-label]="'users.fullName' | t">{{ u.fullName }}</td>
+                <td [attr.data-label]="'common.email' | t" class="hide-tablet-down">{{ u.email }}</td>
+                <td [attr.data-label]="'users.roles' | t"><span class="tags">@for (r of u.roles; track r) { <span class="badge">{{ r }}</span> }</span></td>
+                @if (showBranches()) { <td [attr.data-label]="'users.branch' | t">{{ branchName(u.branchId) }}</td> }
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="u.active ? 'ACTIVE' : 'INACTIVE'" /></td>
+                <td class="actions">
+                  <button type="button" class="btn btn-sm" (click)="openEdit(u)"><app-icon name="edit" [size]="16" /> {{ 'common.edit' | t }}</button>
+                  @if (auth.has('ROLE_MANAGE')) { <button type="button" class="btn btn-sm" (click)="openRoles(u)"><app-icon name="shield" [size]="16" /> {{ 'users.roles' | t }}</button> }
+                  @if (showBranches() && auth.has('USER_TRANSFER')) { <button type="button" class="btn btn-sm" (click)="openTransfer(u)"><app-icon name="stock" [size]="16" /> {{ 'users.transfer' | t }}</button> }
+                  <button type="button" class="btn btn-sm" (click)="openPassword(u)"><app-icon name="key" [size]="16" /></button>
+                  @if (u.id !== auth.user()?.id) { <button type="button" class="btn btn-sm" (click)="toggleStatus(u)">{{ (u.active ? 'common.deactivate' : 'common.activate') | t }}</button> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>
+
+@if (dialog(); as d) {
+  @if (d.kind === 'edit') {
+    <app-modal [title]="(d.user ? 'users.edit' : 'users.add') | t" (closed)="dialog.set(null)">
+      <form id="userForm" [formGroup]="form" (ngSubmit)="saveUser()" novalidate>
+        @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+        <div class="form-grid">
+          <div class="field"><label for="uu" class="req">{{ 'users.username' | t }}</label><input id="uu" type="text" formControlName="username" autocapitalize="none" [class.invalid]="invalid('username')">
+            @if (!d.user && !fieldError('username')) { <span class="hint">{{ 'users.usernameHint' | t }}</span> }
+            @if (fieldError('username')) { <span class="error" role="alert">{{ fieldError('username') }}</span> }</div>
+          <div class="field"><label for="uf" class="req">{{ 'users.fullName' | t }}</label><input id="uf" type="text" formControlName="fullName" [class.invalid]="invalid('fullName')">
+            @if (fieldError('fullName')) { <span class="error" role="alert">{{ fieldError('fullName') }}</span> }</div>
+          <div class="field"><label for="ue" class="req">{{ 'common.email' | t }}</label><input id="ue" type="email" formControlName="email" autocomplete="off" [class.invalid]="invalid('email')">
+            @if (fieldError('email')) { <span class="error" role="alert">{{ fieldError('email') }}</span> }</div>
+          <div class="field"><label for="up">{{ 'common.phone' | t }}</label><input id="up" type="tel" formControlName="phone" [class.invalid]="invalid('phone')">
+            @if (fieldError('phone')) { <span class="error" role="alert">{{ fieldError('phone') }}</span> }</div>
+          <div class="field"><label for="ul">{{ 'common.language' | t }}</label>
+            <select id="ul" formControlName="language"><option value="en">English</option><option value="fr">Français</option></select></div>
+          @if (showBranches() && !d.user) {
+            <div class="field"><label for="ub" class="req">{{ 'users.branch' | t }}</label>
+              <select id="ub" formControlName="branchId" [class.invalid]="invalid('branchId')">
+                <option value="" disabled>—</option>
+                @for (b of branches(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+              </select>
+              @if (fieldError('branchId')) { <span class="error" role="alert">{{ fieldError('branchId') }}</span> }</div>
+          }
+        </div>
+        @if (!d.user) {
+          <div class="field"><label for="upw" class="req">{{ 'users.tempPassword' | t }}</label>
+            <div class="pw">
+              <input id="upw" type="text" formControlName="password" autocomplete="off" autocapitalize="none" spellcheck="false" [class.invalid]="invalid('password')">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="generatePassword()">{{ 'users.generate' | t }}</button>
+            </div>
+            <span class="hint">{{ 'users.tempPasswordHint' | t }}</span>
+            @if (fieldError('password')) { <span class="error" role="alert">{{ fieldError('password') }}</span> }
+          </div>
+          <div class="field"><span class="label">{{ 'users.roles' | t }}</span>
+            <div class="checks">
+              @for (r of roles(); track r.id) { <label class="check"><input type="checkbox" [checked]="selectedRoles().includes(r.name)" (change)="toggleRole(r.name)"> {{ r.name }}</label> }
+            </div>
+          </div>
+        }
+      </form>
+      <ng-container slot="footer">
+        <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+        <button type="submit" form="userForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+      </ng-container>
+    </app-modal>
+  } @else if (d.kind === 'roles') {
+    <app-modal [title]="'users.roles' | t" size="sm" (closed)="dialog.set(null)">
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <p class="muted">{{ d.user.fullName }}</p>
+      <div class="checks one">
+        @for (r of roles(); track r.id) { <label class="check"><input type="checkbox" [checked]="selectedRoles().includes(r.name)" (change)="toggleRole(r.name)"> <span><span class="strong">{{ r.name }}</span><br><span class="muted small">{{ r.description }}</span></span></label> }
+      </div>
+      <ng-container slot="footer">
+        <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="saveRoles()">{{ 'common.save' | t }}</button>
+      </ng-container>
+    </app-modal>
+  } @else if (d.kind === 'transfer') {
+    <app-modal [title]="'users.transfer' | t" size="sm" (closed)="dialog.set(null)">
+      <form id="trForm" [formGroup]="transferForm" (ngSubmit)="saveTransfer()" novalidate>
+        @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+        <p class="muted">{{ d.user.fullName }} — {{ 'users.currentBranch' | t }}: <b>{{ branchName(d.user.branchId) }}</b></p>
+        <div class="field"><label for="tb" class="req">{{ 'users.newBranch' | t }}</label>
+          <select id="tb" formControlName="branchId">
+            <option value="" disabled>—</option>
+            @for (b of branches(); track b.id) { @if (b.id !== d.user.branchId) { <option [value]="b.id">{{ b.name }}</option> } }
+          </select></div>
+        <div class="field"><label for="tr">{{ 'users.transferReason' | t }}</label><input id="tr" type="text" formControlName="reason" maxlength="300">
+          <span class="hint">{{ 'users.transferHint' | t }}</span></div>
+      </form>
+      @if (history().length) {
+        <p class="strong">{{ 'users.history' | t }}</p>
+        <ul class="muted small">
+          @for (h of history(); track h.id) { <li>{{ branchName(h.branchId) }} — {{ h.startedAt.slice(0, 10) }} → {{ h.endedAt ? h.endedAt.slice(0, 10) : ('users.now' | t) }}</li> }
+        </ul>
+      }
+      <ng-container slot="footer">
+        <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+        <button type="submit" form="trForm" class="btn btn-primary" [disabled]="busy()">{{ 'users.transfer' | t }}</button>
+      </ng-container>
+    </app-modal>
+  } @else {
+    <app-modal [title]="'users.resetPassword' | t" size="sm" (closed)="dialog.set(null)">
+      <form id="pwForm" [formGroup]="passwordForm" (ngSubmit)="savePassword()" novalidate>
+        @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+        <p class="muted">{{ d.user.fullName }} — {{ 'users.resetHelp' | t }}</p>
+        <div class="field"><label for="np" class="req">{{ 'account.newPassword' | t }}</label><input id="np" type="text" formControlName="password" autocomplete="off" [class.invalid]="passwordForm.controls.password.touched && passwordForm.controls.password.invalid"><span class="hint">{{ 'account.passwordHint' | t }}</span>
+          @if (resetPasswordError()) { <span class="error" role="alert">{{ resetPasswordError() }}</span> }</div>
+      </form>
+      <ng-container slot="footer">
+        <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+        <button type="submit" form="pwForm" class="btn btn-primary" [disabled]="busy()">{{ 'users.resetPassword' | t }}</button>
+      </ng-container>
+    </app-modal>
+  }
+}

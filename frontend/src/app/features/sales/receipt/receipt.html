@@ -1,0 +1,39 @@
+<div class="bar no-print">
+  <a class="btn" [routerLink]="['/sales', id()]"><app-icon name="back" /> {{ 'common.back' | t }}</a>
+  <button type="button" class="btn btn-primary" (click)="print()"><app-icon name="print" /> {{ 'sales.print' | t }}</button>
+</div>
+
+@if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+
+@if (receipt(); as r) {
+  <article class="receipt card">
+    <header>
+      <h2>{{ r.storeName }}</h2>
+      @if (r.storeAddress) { <div>{{ r.storeAddress }}</div> }
+      @if (r.storePhone) { <div>{{ r.storePhone }}</div> }
+    </header>
+    <hr>
+    <dl class="meta">
+      <dt>{{ 'sales.number' | t }}</dt><dd class="mono">{{ r.saleNumber }}</dd>
+      <dt>{{ 'common.date' | t }}</dt><dd>{{ r.date | dt }}</dd>
+      <dt>{{ 'sales.cashier' | t }}</dt><dd>{{ r.cashier }}</dd>
+      <dt>{{ 'sales.customer' | t }}</dt><dd>{{ r.customer || ('sales.walkIn' | t) }}</dd>
+    </dl>
+    <hr>
+    <table class="items">
+      @for (l of r.lines; track l.lineNo) {
+        <tr><td colspan="2" class="nm">{{ l.productName }}</td></tr>
+        <tr class="sub"><td>{{ l.quantity }} × {{ l.unitPrice | money }}@if (l.unit === 'CASE') { ({{ 'sales.caseOf' | t: { n: l.unitsPerCase ?? 0 } }}) }</td><td class="r">{{ l.lineTotal | money }}</td></tr>
+      }
+    </table>
+    <hr>
+    <dl class="totals">
+      <dt>{{ 'sales.subtotal' | t }}</dt><dd>{{ r.subtotal | money }}</dd>
+      @if (r.discountAmount > 0) { <dt>{{ 'sales.discount' | t }}</dt><dd>− {{ r.discountAmount | money }}</dd> }
+      @if (r.taxAmount > 0) { <dt>{{ 'sales.tax' | t }}</dt><dd>{{ r.taxAmount | money }}</dd> }
+      <dt class="grand">{{ 'common.total' | t }}</dt><dd class="grand">{{ r.total | money }}</dd>
+    </dl>
+    @if (r.onCredit) { <p class="credit"><strong>{{ 'sales.onCredit' | t }}</strong>@if (r.creditDueDate) { <br>{{ 'sales.creditDue' | t }}: {{ r.creditDueDate }} }</p> }
+    <p class="thanks">{{ 'sales.thanks' | t }}</p>
+  </article>
+}

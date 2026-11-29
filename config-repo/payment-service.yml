@@ -1,0 +1,25 @@
+server:
+  port: 8087
+
+spring:
+  messages:
+    basename: messages,payment-messages
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/payment_db
+    username: ${DB_USER:isp}
+    password: ${DB_PASSWORD:isp_dev_password}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+payments:
+  # mock = built-in fake processor for development (no Stripe account needed)
+  # stripe = real Stripe in TEST mode (sk_test_...) or live. Credit and debit cards both go through Stripe.
+  card-gateway: ${CARD_GATEWAY:mock}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    publishable-key: ${STRIPE_PUBLISHABLE_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}

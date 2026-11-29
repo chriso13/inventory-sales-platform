@@ -1,0 +1,209 @@
+<app-page-header [title]="'po.title' | t" [subtitle]="'po.subtitle' | t">
+  <button *appCan="'PO_POLICY'" type="button" class="btn" (click)="openPolicy()"><app-icon name="shield" /> {{ 'po.policy' | t }}</button>
+  @if (auth.branchId()) {
+    <button *appCan="'PO_CREATE'" type="button" class="btn btn-primary" (click)="openForm('new')"><app-icon name="plus" /> {{ 'po.new' | t }}</button>
+  }
+</app-page-header>
+
+<div class="toolbar">
+  <div class="filters">
+    <input type="search" [placeholder]="'po.search' | t" (input)="search($any($event.target).value)" [attr.aria-label]="'po.search' | t">
+    <select (change)="setStatus($any($event.target).value)" [attr.aria-label]="'common.status' | t">
+      <option value="">{{ 'common.allStatuses' | t }}</option>
+      @for (s of statuses; track s) { <option [value]="s">{{ 'po.status.' + s | t }}</option> }
+    </select>
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty"><span class="icon">📦</span>{{ 'po.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr>
+            <th>{{ 'po.number' | t }}</th><th>{{ 'po.supplier' | t }}</th>
+            @if (!auth.branchId()) { <th>{{ 'common.branch' | t }}</th> }
+            <th class="hide-tablet-down">{{ 'po.expected' | t }}</th><th class="num">{{ 'po.total' | t }}</th><th>{{ 'common.status' | t }}</th><th></th>
+          </tr></thead>
+          <tbody>
+            @for (o of d.items; track o.id) {
+              <tr>
+                <td [attr.data-label]="'po.number' | t" class="mono">{{ o.number }}</td>
+                <td [attr.data-label]="'po.supplier' | t" class="strong">{{ o.supplierName }}</td>
+                @if (!auth.branchId()) { <td [attr.data-label]="'common.branch' | t">{{ branchName(o.branchId) }}</td> }
+                <td [attr.data-label]="'po.expected' | t" class="hide-tablet-down">{{ o.expectedDate ?? '—' }}</td>
+                <td [attr.data-label]="'po.total' | t" class="num nowrap">{{ money(o.subtotal, o.currency) }}</td>
+                <td [attr.data-label]="'common.status' | t"><span class="badge" [class]="'badge ' + badge(o.status)">{{ 'po.status.' + o.status | t }}</span>
+                  @if (o.currentStep) { <div class="muted small">{{ 'po.step.' + o.currentStep | t }}</div> }</td>
+                <td class="actions"><button type="button" class="btn btn-sm" (click)="open(o)">{{ 'common.details' | t }}</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>
+
+@if (detail(); as o) {
+  <app-modal [title]="o.number" size="lg" (closed)="detail.set(null)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <dl class="kv">
+      <dt>{{ 'po.supplier' | t }}</dt><dd>{{ o.supplierName }}</dd>
+      <dt>{{ 'common.branch' | t }}</dt><dd>{{ branchName(o.branchId) }}</dd>
+      <dt>{{ 'common.status' | t }}</dt><dd><span class="badge" [class]="'badge ' + badge(o.status)">{{ 'po.status.' + o.status | t }}</span>@if (o.currentStep) { · {{ 'po.step.' + o.currentStep | t }} }</dd>
+      <dt>{{ 'po.total' | t }}</dt><dd>{{ money(o.subtotal, o.currency) }}@if (o.totalConverted !== null) { <span class="muted"> ({{ 'po.approvalBasis' | t }}: {{ money(o.totalConverted, '') }})</span> }</dd>
+      @if (o.steps.length) { <dt>{{ 'po.approvalSteps' | t }}</dt><dd>{{ o.steps.join(' → ') }}</dd> }
+      @if (o.expectedDate) { <dt>{{ 'po.expected' | t }}</dt><dd>{{ o.expectedDate }}</dd> }
+      @if (o.notes) { <dt>{{ 'po.notes' | t }}</dt><dd>{{ o.notes }}</dd> }
+      <dt>{{ 'po.createdBy' | t }}</dt><dd>{{ o.createdByName }} · {{ o.createdAt | dt }}</dd>
+    </dl>
+
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>SKU</th><th>{{ 'common.name' | t }}</th><th class="num">{{ 'po.ordered' | t }}</th><th class="num">{{ 'po.receivedQty' | t }}</th><th class="num">{{ 'po.unitCost' | t }}</th><th class="num">{{ 'po.lineTotal' | t }}</th></tr></thead>
+        <tbody>
+          @for (l of o.lines; track l.id) {
+            <tr><td class="mono">{{ l.sku }}</td><td>{{ l.name }}</td><td class="num">{{ l.quantityOrdered }}</td><td class="num">{{ l.quantityReceived }}</td>
+              <td class="num nowrap">{{ money(l.unitCost, o.currency) }}</td><td class="num nowrap">{{ money(l.lineTotal, o.currency) }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (o.approvals.length) {
+      <h3 class="h3">{{ 'po.history' | t }}</h3>
+      @for (a of o.approvals; track $index) {
+        <div class="small"><span class="strong">{{ a.byName }}</span> · {{ 'po.decision.' + a.decision | t }} ({{ 'po.step.' + a.step | t }}) · {{ a.at | dt }}@if (a.comment) { <span class="muted"> — {{ a.comment }}</span> }</div>
+      }
+    }
+    @if (o.receipts.length) {
+      <h3 class="h3">{{ 'po.receipts' | t }}</h3>
+      @for (r of o.receipts; track r.id) {
+        <div class="small"><span class="mono">{{ r.number }}</span> · {{ r.receivedByName }} · {{ r.receivedAt | dt }}
+          @for (l of r.lines; track l.sku) { <div class="muted">{{ l.sku }} × {{ l.quantity }} @ {{ money(l.unitCostBranch, r.branchCurrency) }}</div> }
+          @if (r.poCurrency !== r.branchCurrency) { <div class="muted">{{ 'po.rateUsed' | t }}: {{ r.poCurrency }} → {{ r.branchCurrency }} = {{ r.rate }}</div> }
+        </div>
+      }
+    }
+
+    <ng-container slot="footer">
+      @if ((o.status === 'DRAFT' || o.status === 'REJECTED') && ownBranch(o)) {
+        <button *appCan="'PO_CREATE'" type="button" class="btn" (click)="openForm(o)">{{ 'common.edit' | t }}</button>
+      }
+      @if (o.status === 'DRAFT' && ownBranch(o)) {
+        <button *appCan="'PO_CREATE'" type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit(o)">{{ 'po.submit' | t }}</button>
+      }
+      @if (o.status === 'PENDING_APPROVAL') {
+        <button *appCan="'PO_APPROVE'" type="button" class="btn btn-primary" [disabled]="busy()" (click)="approve(o)">{{ 'po.approve' | t }}</button>
+        <button *appCan="'PO_APPROVE'" type="button" class="btn" (click)="openReject(o)">{{ 'po.reject' | t }}</button>
+      }
+      @if ((o.status === 'APPROVED' || o.status === 'PARTIALLY_RECEIVED') && ownBranch(o)) {
+        <button *appCan="'PO_RECEIVE'" type="button" class="btn btn-primary" (click)="openReceive(o)">{{ 'po.receive' | t }}</button>
+      }
+      @if (o.status === 'PARTIALLY_RECEIVED' && ownBranch(o)) {
+        <button *appCan="'PO_RECEIVE'" type="button" class="btn" [disabled]="busy()" (click)="close(o)">{{ 'po.closeShort' | t }}</button>
+      }
+      @if ((o.status === 'DRAFT' || o.status === 'PENDING_APPROVAL' || o.status === 'APPROVED' || o.status === 'REJECTED') && ownBranch(o)) {
+        <button *appCan="'PO_CREATE'" type="button" class="btn btn-ghost" [disabled]="busy()" (click)="cancel(o)">{{ 'po.cancel' | t }}</button>
+      }
+      <button type="button" class="btn" (click)="detail.set(null)">{{ 'common.close' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (editing(); as e) {
+  <app-modal [title]="(e === 'new' ? 'po.new' : 'po.edit') | t" size="lg" (closed)="editing.set(null)">
+    <form id="poForm" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="form-grid">
+        <div class="field"><label for="ps" class="req">{{ 'po.supplier' | t }}</label>
+          <select id="ps" formControlName="supplierId"><option value="">{{ 'po.chooseSupplier' | t }}</option>
+            @for (s of suppliers(); track s.id) { <option [value]="s.id">{{ s.name }}@if (s.currency) { ({{ s.currency }}) }</option> }
+          </select></div>
+        <div class="field"><label for="pe">{{ 'po.expected' | t }}</label><input id="pe" type="date" formControlName="expectedDate"></div>
+      </div>
+      @for (l of lines(); track $index) {
+        <div class="field" style="display:flex; gap:8px; align-items:flex-end">
+          <div style="flex:1">
+            <label [for]="'lp' + $index" [class.req]="$index === 0">{{ 'inventory.product' | t }}</label>
+            <select [id]="'lp' + $index" [value]="l.productId" (change)="pickProduct($index, $any($event.target).value)">
+              <option value="">{{ 'transfers.chooseProduct' | t }}</option>
+              @for (p of orderable(); track p.productId) { <option [value]="p.productId">{{ p.sku }} · {{ p.name }}</option> }
+            </select>
+          </div>
+          <div style="width:100px"><label [for]="'lq' + $index">{{ 'inventory.quantity' | t }}</label>
+            <input [id]="'lq' + $index" type="number" min="1" step="1" inputmode="numeric" [value]="l.quantity" (input)="setLine($index, { quantity: +$any($event.target).value })"></div>
+          <div style="width:120px"><label [for]="'lc' + $index">{{ 'po.unitCost' | t }}</label>
+            <input [id]="'lc' + $index" type="number" min="0" step="0.01" inputmode="decimal" [value]="l.unitCost ?? defaultCost(l.productId)" (input)="setLine($index, { unitCost: +$any($event.target).value })"></div>
+          @if (lines().length > 1) {
+            <button type="button" class="btn btn-sm btn-ghost" (click)="removeLine($index)" [attr.aria-label]="'common.remove' | t"><app-icon name="trash" [size]="16" /></button>
+          }
+        </div>
+      }
+      <button type="button" class="btn btn-sm" (click)="addLine()"><app-icon name="plus" [size]="16" /> {{ 'transfers.addLine' | t }}</button>
+      <p class="muted small">{{ 'po.estimate' | t }}: {{ lineTotal().toFixed(2) }}</p>
+      <div class="field"><label for="pn">{{ 'po.notes' | t }}</label><input id="pn" type="text" formControlName="notes"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="poForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (rejecting(); as o) {
+  <app-modal [title]="'po.reject' | t" size="sm" (closed)="rejecting.set(null)">
+    <p class="muted"><span class="mono">{{ o.number }}</span></p>
+    <form id="poRejectForm" [formGroup]="rejectForm" (ngSubmit)="submitReject()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field"><label for="prr" class="req">{{ 'inventory.reason' | t }}</label><input id="prr" type="text" formControlName="comment"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="rejecting.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="poRejectForm" class="btn btn-primary" [disabled]="busy()">{{ 'po.reject' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (receiving(); as o) {
+  <app-modal [title]="'po.receive' | t" (closed)="receiving.set(null)">
+    <p class="muted"><span class="mono">{{ o.number }}</span> · {{ o.supplierName }}<br>{{ 'po.receiveHint' | t }}</p>
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    @for (l of o.lines; track l.id) {
+      @if (l.quantityOrdered - l.quantityReceived > 0) {
+        <div class="field" style="display:flex; gap:8px; align-items:center">
+          <div style="flex:1"><span class="mono">{{ l.sku }}</span> {{ l.name }}<div class="muted small">{{ 'po.stillDue' | t }}: {{ l.quantityOrdered - l.quantityReceived }}</div></div>
+          <input type="number" min="0" [max]="l.quantityOrdered - l.quantityReceived" step="1" inputmode="numeric" style="width:110px"
+                 [value]="l.quantityOrdered - l.quantityReceived" (input)="setReceived(l.id, $any($event.target).value)" [attr.aria-label]="'po.receivedQty' | t">
+        </div>
+      }
+    }
+    <div class="field"><label for="rn">{{ 'po.notes' | t }}</label><input id="rn" type="text" [value]="receiveNotes()" (input)="receiveNotes.set($any($event.target).value)"></div>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="receiving.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submitReceive()">{{ 'po.confirmReceipt' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (policy(); as p) {
+  <app-modal [title]="'po.policy' | t" size="sm" (closed)="policy.set(null)">
+    <p class="muted">{{ 'po.policyHelp' | t: { currency: p.currency } }}</p>
+    <form id="policyForm" [formGroup]="policyForm" (ngSubmit)="savePolicy()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field"><label for="t1">{{ 'po.tier1' | t }} ({{ p.currency }})</label><input id="t1" type="number" min="0" step="0.01" formControlName="tier1Limit"><span class="hint">{{ 'po.tier1Help' | t }}</span></div>
+      <div class="field"><label for="t2">{{ 'po.tier2' | t }} ({{ p.currency }})</label><input id="t2" type="number" min="0" step="0.01" formControlName="tier2Limit"><span class="hint">{{ 'po.tier2Help' | t }}</span></div>
+      <label class="check"><input type="checkbox" formControlName="allowSelfApproval"> {{ 'po.selfApproval' | t }}</label>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="policy.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="policyForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}

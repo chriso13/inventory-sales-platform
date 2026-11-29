@@ -1,0 +1,55 @@
+server:
+  port: 8089
+
+spring:
+  messages:
+    basename: messages,notification-messages
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/notification_db
+    username: ${DB_USER:isp}
+    password: ${DB_PASSWORD:isp_dev_password}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  mail:
+    # Development: Mailpit (docker compose) catches every email, UI at http://localhost:8025.
+    # Production: set MAIL_HOST / MAIL_PORT / MAIL_USER / MAIL_PASSWORD (and MAIL_STARTTLS=true for most providers).
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+notification:
+  default-language: ${NOTIFICATION_LANGUAGE:en}   # customers have no language setting yet
+  timezone: ${NOTIFICATION_TIMEZONE:America/New_York}
+  low-stock-permission: INVENTORY_ADJUST
+  max-event-age-hours: 48          # old events (history replayed by Kafka) never become emails
+  mail:
+    from: ${MAIL_FROM:no-reply@inventory-sales.local}
+    from-name: ${MAIL_FROM_NAME:Chrisoflow}
+  sender:
+    enabled: ${NOTIFICATION_SENDER_ENABLED:true}
+    poll-ms: 5000
+    batch-size: 20
+    max-attempts: 5
+    claim-minutes: 5
+  receipts:
+    enabled: ${NOTIFICATION_RECEIPTS_ENABLED:true}   # email a receipt to customers who have an email address
+    refunds: true
+  credit:
+    enabled: ${NOTIFICATION_CREDIT_ENABLED:true}     # credit purchases, repayments, alerts, reminders
+    manager-permission: CREDIT_MANAGE
+
+management:
+  health:
+    mail:
+      enabled: false      # a stopped mail server must not make the service look dead; failed emails are retried

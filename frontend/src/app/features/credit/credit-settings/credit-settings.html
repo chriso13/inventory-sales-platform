@@ -1,0 +1,25 @@
+<app-page-header [title]="'credit.settings' | t" [subtitle]="'credit.settings.subtitle' | t">
+  <a class="btn" routerLink="/credit"><app-icon name="back" /> {{ 'common.back' | t }}</a>
+</app-page-header>
+
+<section class="card">
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <div class="form-grid">
+      <div class="field">
+        <label for="term" class="req">{{ 'credit.settings.term' | t }}</label>
+        <input id="term" type="number" min="1" max="365" step="1" formControlName="paymentTermDays">
+        <span class="hint">{{ 'credit.settings.termHint' | t }}</span>
+      </div>
+      <div class="field">
+        <label for="before" class="req">{{ 'credit.settings.before' | t }}</label>
+        <input id="before" type="number" min="0" max="60" step="1" formControlName="reminderDaysBefore">
+        <span class="hint">{{ 'credit.settings.beforeHint' | t }}</span>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" formControlName="remindersEnabled"> {{ 'credit.settings.enabled' | t }}</label>
+    <div class="form-actions">
+      <button type="button" class="btn" [disabled]="busy()" (click)="runReminders()">{{ 'credit.settings.runNow' | t }}</button>
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </div>
+  </form>
+</section>

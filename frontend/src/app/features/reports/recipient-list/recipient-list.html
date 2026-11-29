@@ -1,0 +1,66 @@
+<app-page-header [title]="'reports.recipients' | t" [subtitle]="'recipients.subtitle' | t">
+  <a class="btn" routerLink="/reports"><app-icon name="back" /> {{ 'nav.reports' | t }}</a>
+  <button type="button" class="btn btn-primary" (click)="open('new')"><app-icon name="plus" /> {{ 'recipients.add' | t }}</button>
+</app-page-header>
+
+<div class="alert alert-info">{{ 'recipients.info' | t }}</div>
+
+<div class="card card-flush">
+  @if (loading()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (items().length === 0) {
+    <div class="empty"><span class="icon">✉️</span>{{ 'recipients.empty' | t }}</div>
+  } @else {
+    <div class="table-wrap">
+      <table class="table responsive">
+        <thead><tr><th>{{ 'common.name' | t }}</th><th>{{ 'common.email' | t }}</th><th>{{ 'recipients.schedules' | t }}</th><th>{{ 'common.status' | t }}</th><th></th></tr></thead>
+        <tbody>
+          @for (r of items(); track r.id) {
+            <tr>
+              <td [attr.data-label]="'common.name' | t" class="strong">{{ r.name }}</td>
+              <td [attr.data-label]="'common.email' | t">{{ r.email }}</td>
+              <td [attr.data-label]="'recipients.schedules' | t">
+                <span class="tags">
+                  @if (r.weekly) { <span class="badge">{{ 'reportType.WEEKLY' | t }}</span> }
+                  @if (r.monthly) { <span class="badge">{{ 'reportType.MONTHLY' | t }}</span> }
+                  @if (r.annual) { <span class="badge">{{ 'reportType.ANNUAL' | t }}</span> }
+                </span>
+              </td>
+              <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="r.active ? 'ACTIVE' : 'INACTIVE'" /></td>
+              <td class="actions">
+                <button type="button" class="btn btn-sm" (click)="open(r)"><app-icon name="edit" [size]="16" /> {{ 'common.edit' | t }}</button>
+                <button type="button" class="btn btn-sm btn-ghost" (click)="toDelete.set(r)" [attr.aria-label]="'common.delete' | t"><app-icon name="trash" [size]="16" /></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (editing()) {
+  <app-modal [title]="(editing() === 'new' ? 'recipients.add' : 'recipients.edit') | t" (closed)="editing.set(null)">
+    <form id="recForm" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+      <div class="field"><label for="rn" class="req">{{ 'common.name' | t }}</label><input id="rn" type="text" formControlName="name"></div>
+      <div class="field"><label for="re" class="req">{{ 'common.email' | t }}</label><input id="re" type="email" formControlName="email"></div>
+      <div class="field"><label for="rl">{{ 'common.language' | t }}</label>
+        <select id="rl" formControlName="language"><option value="en">English</option><option value="fr">Français</option></select></div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" formControlName="weekly"> {{ 'reportType.WEEKLY' | t }}</label>
+        <label class="check"><input type="checkbox" formControlName="monthly"> {{ 'reportType.MONTHLY' | t }}</label>
+        <label class="check"><input type="checkbox" formControlName="annual"> {{ 'reportType.ANNUAL' | t }}</label>
+        <label class="check"><input type="checkbox" formControlName="active"> {{ 'common.active' | t }}</label>
+      </div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="recForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+@if (toDelete(); as r) {
+  <app-confirm-dialog [title]="'common.delete' | t" [message]="'recipients.confirmDelete' | t: { name: r.name }" [danger]="true"
+                      [confirmLabel]="'common.delete' | t" [busy]="busy()" (confirmed)="remove()" (cancelled)="toDelete.set(null)" />
+}

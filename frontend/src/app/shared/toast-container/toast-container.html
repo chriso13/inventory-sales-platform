@@ -1,0 +1,8 @@
+<div class="toasts no-print" role="status" aria-live="polite">
+  @for (t of toast.toasts(); track t.id) {
+    <div class="toast" [class.ok]="t.kind === 'success'" [class.err]="t.kind === 'error'" [class.inf]="t.kind === 'info'">
+      <span class="msg">{{ t.text }}</span>
+      <button type="button" class="x" (click)="toast.dismiss(t.id)" aria-label="Close"><app-icon name="close" [size]="16" /></button>
+    </div>
+  }
+</div>

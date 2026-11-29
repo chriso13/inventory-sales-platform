@@ -1,0 +1,106 @@
+<app-page-header [title]="'branch.title' | t" [subtitle]="'branch.subtitle' | t" />
+
+<div class="tabs" role="tablist">
+  @for (t of ['business', 'branches', 'rates']; track t) {
+    <button type="button" role="tab" class="tab" [class.active]="tab() === t" [attr.aria-selected]="tab() === t"
+            (click)="tab.set($any(t))">{{ 'branch.tab.' + t | t }}</button>
+  }
+</div>
+
+@switch (tab()) {
+  @case ('business') {
+    <section class="card">
+      <form [formGroup]="businessForm" (ngSubmit)="saveBusiness()" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="bname" class="req">{{ 'branch.business.name' | t }}</label>
+            <input id="bname" formControlName="name" maxlength="150">
+          </div>
+          <div class="field">
+            <label for="bmode" class="req">{{ 'branch.business.mode' | t }}</label>
+            <select id="bmode" formControlName="mode">
+              @for (m of modes; track m) { <option [value]="m">{{ 'branch.mode.' + m | t }}</option> }
+            </select>
+            <span class="hint">{{ 'branch.business.modeHint' | t }}</span>
+          </div>
+          <div class="field">
+            <label for="bcur" class="req">{{ 'branch.business.currency' | t }}</label>
+            <input id="bcur" formControlName="defaultCurrency" maxlength="3" style="text-transform: uppercase">
+            <span class="hint">{{ 'branch.business.currencyHint' | t }}</span>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" formControlName="multiBranch"> {{ 'branch.business.multi' | t }}</label>
+        <span class="hint">{{ 'branch.business.multiHint' | t }}</span>
+        <div class="form-actions" *appCan="'BUSINESS_MANAGE'">
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+        </div>
+      </form>
+    </section>
+  }
+  @case ('branches') {
+    <section class="card">
+      <table class="table">
+        <thead><tr><th>{{ 'branch.code' | t }}</th><th>{{ 'common.name' | t }}</th><th>{{ 'branch.currency' | t }}</th><th>{{ 'common.status' | t }}</th><th></th></tr></thead>
+        <tbody>
+          @for (b of branches(); track b.id) {
+            <tr>
+              <td>{{ b.code }}</td>
+              <td>{{ b.name }} @if (b.main) { <span class="badge">{{ 'branch.main' | t }}</span> }</td>
+              <td>{{ b.currency }}</td>
+              <td>{{ (b.active ? 'common.active' : 'common.inactive') | t }}</td>
+              <td><button *appCan="'BRANCH_MANAGE'" type="button" class="btn btn-sm" (click)="editBranch(b)">{{ 'common.edit' | t }}</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="form-actions" *appCan="'BRANCH_MANAGE'">
+        <button type="button" class="btn btn-primary" (click)="editBranch(null)">{{ 'branch.branch.add' | t }}</button>
+      </div>
+    </section>
+    @if (canManage() && branchFormOpen()) {
+      <section class="card">
+        <form [formGroup]="branchForm" (ngSubmit)="saveBranch()" novalidate>
+          <div class="form-grid">
+            <div class="field"><label for="brc" class="req">{{ 'branch.code' | t }}</label><input id="brc" formControlName="code" maxlength="20"></div>
+            <div class="field"><label for="brn" class="req">{{ 'common.name' | t }}</label><input id="brn" formControlName="name" maxlength="120"></div>
+            <div class="field"><label for="bra">{{ 'branch.address' | t }}</label><input id="bra" formControlName="address" maxlength="300"></div>
+            <div class="field"><label for="brp">{{ 'branch.phone' | t }}</label><input id="brp" formControlName="phone" maxlength="30"></div>
+            <div class="field"><label for="brcur" class="req">{{ 'branch.currency' | t }}</label><input id="brcur" formControlName="currency" maxlength="3" style="text-transform: uppercase"></div>
+          </div>
+          <label class="check"><input type="checkbox" formControlName="active"> {{ 'common.active' | t }}</label>
+          <div class="form-actions">
+            <button type="button" class="btn" (click)="closeBranch()">{{ 'common.cancel' | t }}</button>
+            <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+          </div>
+        </form>
+      </section>
+    }
+  }
+  @case ('rates') {
+    <section class="card">
+      <p class="hint">{{ 'branch.rates.help' | t }}</p>
+      <table class="table">
+        <thead><tr><th>{{ 'branch.rates.from' | t }}</th><th>{{ 'branch.rates.to' | t }}</th><th>{{ 'branch.rates.rate' | t }}</th><th>{{ 'branch.rates.date' | t }}</th><th></th></tr></thead>
+        <tbody>
+          @for (r of rates(); track r.id) {
+            <tr>
+              <td>{{ r.fromCurrency }}</td><td>{{ r.toCurrency }}</td><td>{{ r.rate }}</td><td>{{ r.effectiveDate }}</td>
+              <td><button *appCan="'BUSINESS_MANAGE'" type="button" class="btn btn-sm" (click)="deleteRate(r)">{{ 'common.delete' | t }}</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+    <section class="card" *appCan="'BUSINESS_MANAGE'">
+      <form [formGroup]="rateForm" (ngSubmit)="saveRate()" novalidate>
+        <div class="form-grid">
+          <div class="field"><label for="rf" class="req">{{ 'branch.rates.from' | t }}</label><input id="rf" formControlName="fromCurrency" maxlength="3" style="text-transform: uppercase"></div>
+          <div class="field"><label for="rt" class="req">{{ 'branch.rates.to' | t }}</label><input id="rt" formControlName="toCurrency" maxlength="3" style="text-transform: uppercase"></div>
+          <div class="field"><label for="rr" class="req">{{ 'branch.rates.rate' | t }}</label><input id="rr" type="number" step="0.00000001" min="0" formControlName="rate"></div>
+          <div class="field"><label for="rd" class="req">{{ 'branch.rates.date' | t }}</label><input id="rd" type="date" formControlName="effectiveDate"></div>
+        </div>
+        <div class="form-actions"><button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button></div>
+      </form>
+    </section>
+  }
+}

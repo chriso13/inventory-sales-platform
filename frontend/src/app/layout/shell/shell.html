@@ -1,0 +1,62 @@
+<div class="app" [class.drawer-open]="drawerOpen()">
+  <aside class="app-sidebar no-print" id="sidebar" aria-label="Main">
+    <div class="brand">
+      <svg class="mark" width="34" height="34" viewBox="0 0 120 120" role="img" aria-label="Chrisoflow"><rect x="4" y="4" width="112" height="112" rx="28" fill="#F4A62A"/><path d="M80 40 A28 28 0 1 0 80 80" fill="none" stroke="#0E3B43" stroke-width="12" stroke-linecap="round"/><circle cx="86" cy="60" r="8" fill="#FFFFFF"/></svg>
+      <span class="name">Chriso<b>flow</b></span>
+      <button type="button" class="close only-tablet-down" (click)="drawerOpen.set(false)" aria-label="Close menu"><app-icon name="close" /></button>
+    </div>
+    <nav>
+      @for (item of nav(); track item.path) {
+        <a [routerLink]="item.path" routerLinkActive="active">
+          <app-icon [name]="item.icon" /><span>{{ item.label | t }}</span>
+        </a>
+      }
+    </nav>
+    <div class="side-foot">
+      <a routerLink="/account" routerLinkActive="active"><app-icon name="key" /><span>{{ 'nav.account' | t }}</span></a>
+      <button type="button" (click)="auth.logout()"><app-icon name="logout" /><span>{{ 'nav.logout' | t }}</span></button>
+    </div>
+  </aside>
+  <div class="scrim only-tablet-down" (click)="drawerOpen.set(false)"></div>
+
+  <div class="column">
+    <header class="app-topbar no-print">
+      <button type="button" class="icon-btn only-tablet-down" (click)="drawerOpen.set(true)" [attr.aria-label]="'nav.menu' | t" aria-controls="sidebar">
+        <app-icon name="menu" />
+      </button>
+      <span class="grow"></span>
+      @if (showBranch()) {
+        @if (auth.headOffice()) {
+          <select class="chip" [attr.aria-label]="'nav.branch' | t" (change)="switchBranch($any($event.target).value)">
+            <option value="ALL" [selected]="!auth.branchId()">{{ 'nav.allBranches' | t }}</option>
+            @for (b of branches(); track b.id) { <option [value]="b.id" [selected]="b.id === auth.branchId()">{{ b.name }}</option> }
+          </select>
+        } @else {
+          <span class="chip" [attr.title]="'nav.branch' | t"><app-icon name="stock" [size]="16" /> {{ branchName() }}</span>
+        }
+      }
+      <button type="button" class="chip" (click)="toggleLang()" [attr.aria-label]="'nav.language' | t">
+        <app-icon name="globe" [size]="16" /> {{ i18n.lang() === 'en' ? 'EN' : 'FR' }}
+      </button>
+      <button type="button" class="icon-btn" (click)="theme.toggle()" [attr.aria-label]="'nav.theme' | t">
+        <app-icon [name]="theme.dark() ? 'sun' : 'moon'" />
+      </button>
+      <a class="user" routerLink="/account">
+        <span class="avatar">{{ (auth.user()?.fullName || auth.user()?.username || '?').charAt(0).toUpperCase() }}</span>
+        <span class="who hide-phone">
+          <span class="n">{{ auth.user()?.fullName }}</span>
+          <span class="r">{{ auth.user()?.roles?.join(', ') }}</span>
+        </span>
+      </a>
+    </header>
+
+    <main class="app-main"><div class="page"><router-outlet /></div></main>
+  </div>
+
+  <nav class="bottom-nav only-phone no-print" aria-label="Quick">
+    @for (item of bottom(); track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active"><app-icon [name]="item.icon" /><span>{{ item.label | t }}</span></a>
+    }
+    <button type="button" (click)="drawerOpen.set(true)"><app-icon name="menu" /><span>{{ 'nav.more' | t }}</span></button>
+  </nav>
+</div>

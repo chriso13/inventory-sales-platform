@@ -1,0 +1,92 @@
+<app-page-header [title]="'notifications.title' | t" [subtitle]="'notifications.subtitle' | t">
+  <button type="button" class="btn" (click)="load()"><app-icon name="refresh" /> {{ 'common.refresh' | t }}</button>
+  <button type="button" class="btn btn-primary" (click)="testOpen.set(true)"><app-icon name="mail" /> {{ 'notifications.sendTest' | t }}</button>
+</app-page-header>
+
+<div class="grid cards">
+  @for (s of statuses; track s) {
+    <button type="button" class="card stat tile" [class.active]="status() === s" (click)="setStatus(s)">
+      <span class="label">{{ 'status.' + s | t }}</span>
+      <span class="value">{{ (counts()[s] || 0) | num }}</span>
+    </button>
+  }
+</div>
+
+<div class="toolbar">
+  <div class="filters">
+    <select (change)="setType($any($event.target).value)" [attr.aria-label]="'common.type' | t">
+      <option value="">{{ 'common.allTypes' | t }}</option>
+      @for (t of types; track t) { <option [value]="t">{{ 'notificationType.' + t | t }}</option> }
+    </select>
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty"><span class="icon">📭</span>{{ 'notifications.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr>
+            <th>{{ 'common.date' | t }}</th><th>{{ 'common.type' | t }}</th><th>{{ 'notifications.recipient' | t }}</th><th class="hide-tablet-down">{{ 'notifications.subject' | t }}</th>
+            <th>{{ 'common.status' | t }}</th><th class="num hide-tablet-down">{{ 'notifications.attempts' | t }}</th><th></th>
+          </tr></thead>
+          <tbody>
+            @for (n of d.items; track n.id) {
+              <tr>
+                <td [attr.data-label]="'common.date' | t" class="nowrap">{{ n.createdAt | dt }}</td>
+                <td [attr.data-label]="'common.type' | t">{{ 'notificationType.' + n.type | t }}</td>
+                <td [attr.data-label]="'notifications.recipient' | t">{{ n.recipientEmail }}</td>
+                <td [attr.data-label]="'notifications.subject' | t" class="hide-tablet-down subj">{{ n.subject }}</td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="n.status" /></td>
+                <td [attr.data-label]="'notifications.attempts' | t" class="num hide-tablet-down">{{ n.attempts }}</td>
+                <td class="actions">
+                  <button type="button" class="btn btn-sm" (click)="view(n)">{{ 'common.details' | t }}</button>
+                  @if (n.status === 'FAILED') { <button type="button" class="btn btn-sm btn-primary" (click)="retry(n)"><app-icon name="refresh" [size]="16" /> {{ 'notifications.retry' | t }}</button> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>
+
+@if (detail(); as n) {
+  <app-modal [title]="n.subject" size="lg" (closed)="detail.set(null)">
+    <dl class="kv">
+      <dt>{{ 'notifications.recipient' | t }}</dt><dd>{{ n.recipientName ? n.recipientName + ' · ' : '' }}{{ n.recipientEmail }}</dd>
+      <dt>{{ 'common.status' | t }}</dt><dd><app-status-badge [status]="n.status" /></dd>
+      <dt>{{ 'notifications.attempts' | t }}</dt><dd>{{ n.attempts }}</dd>
+      @if (n.sentAt) { <dt>{{ 'notifications.sentAt' | t }}</dt><dd>{{ n.sentAt | dt }}</dd> }
+      @if (n.nextAttemptAt && n.status === 'PENDING') { <dt>{{ 'notifications.nextAttempt' | t }}</dt><dd>{{ n.nextAttemptAt | dt }}</dd> }
+      @if (n.lastError) { <dt>{{ 'notifications.lastError' | t }}</dt><dd class="err">{{ n.lastError }}</dd> }
+    </dl>
+    @if (body(); as b) { <iframe class="preview" sandbox="" [srcdoc]="b" [title]="n.subject"></iframe> }
+    <ng-container slot="footer">
+      @if (n.status === 'FAILED') { <button type="button" class="btn btn-primary" (click)="retry(n)">{{ 'notifications.retry' | t }}</button> }
+      <button type="button" class="btn" (click)="detail.set(null)">{{ 'common.close' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (testOpen()) {
+  <app-modal [title]="'notifications.sendTest' | t" size="sm" (closed)="testOpen.set(false)">
+    <form id="testForm" [formGroup]="testForm" (ngSubmit)="sendTest()" novalidate>
+      <p class="muted">{{ 'notifications.testHelp' | t }}</p>
+      @if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+      <div class="field"><label for="te" class="req">{{ 'common.email' | t }}</label><input id="te" type="email" formControlName="email"></div>
+      <div class="field"><label for="tl">{{ 'common.language' | t }}</label>
+        <select id="tl" formControlName="language"><option value="en">English</option><option value="fr">Français</option></select></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="testOpen.set(false)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="testForm" class="btn btn-primary" [disabled]="busy()">{{ 'notifications.send' | t }}</button>
+    </ng-container>
+  </app-modal>
+}

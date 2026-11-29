@@ -1,0 +1,208 @@
+<app-page-header [title]="'reg.title' | t" [subtitle]="'reg.subtitle' | t">
+  @if (auth.branchId()) {
+    <button *appCan="'REGISTER_MANAGE'" type="button" class="btn" (click)="openDialog('manage')"><app-icon name="key" /> {{ 'reg.manage' | t }}</button>
+  }
+</app-page-header>
+
+@if (canOperate) {
+  <section class="card">
+    <h3>{{ 'reg.myShift' | t }}</h3>
+    @if (!auth.branchId()) {
+      <p class="muted">{{ 'reg.pickBranch' | t }}</p>
+    } @else if (!minLoaded()) {
+      <div class="loading"><span class="spinner"></span></div>
+    } @else if (mine(); as s) {
+      <p class="muted"><span class="mono">{{ s.summary.number }}</span> · {{ s.summary.registerName }} · {{ 'reg.since' | t }} {{ s.summary.openedAt | dt }}</p>
+      <div class="grid stats">
+        <div class="stat"><span class="label">{{ 'reg.openingFloat' | t }}</span><span class="value">{{ money(s.openingFloat) }}</span></div>
+        <div class="stat"><span class="label">{{ 'reg.cashSales' | t }}</span><span class="value">{{ money(s.cashSales) }}</span></div>
+        <div class="stat"><span class="label">{{ 'reg.cashRefunds' | t }}</span><span class="value">{{ money(s.cashRefunds) }}</span></div>
+        <div class="stat"><span class="label">{{ 'reg.paidIn' | t }}</span><span class="value">{{ money(s.paidIn) }}</span></div>
+        <div class="stat"><span class="label">{{ 'reg.paidOut' | t }}</span><span class="value">{{ money(s.paidOut) }}</span></div>
+        @if (s.expectedCash !== null) {
+          <div class="stat"><span class="label">{{ 'reg.expected' | t }}</span><span class="value">{{ money(s.expectedCash) }}</span></div>
+        }
+      </div>
+      @if (s.expectedCash === null) { <p class="muted small">{{ 'reg.blindHint' | t }}</p> }
+      @if (s.movements.length > 0) {
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'reg.type' | t }}</th><th>{{ 'common.reason' | t }}</th><th class="num">{{ 'reg.amount' | t }}</th></tr></thead>
+          <tbody>@for (m of s.movements; track m.id) {
+            <tr><td>{{ m.createdAt | dt }}</td><td>{{ 'reg.move.' + m.type | t }}</td><td>{{ m.reason }}</td><td class="num">{{ money(m.amount) }}</td></tr>
+          }</tbody>
+        </table></div>
+      }
+      <div class="row-actions" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px">
+        <button type="button" class="btn" (click)="openDialog('in')">{{ 'reg.paidIn' | t }}</button>
+        <button type="button" class="btn" (click)="openDialog('out')">{{ 'reg.paidOut' | t }}</button>
+        <button type="button" class="btn btn-primary" (click)="openDialog('close')">{{ 'reg.closeShift' | t }}</button>
+      </div>
+    } @else {
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      @if (myRegisters().length === 0) {
+        <p class="muted">{{ 'reg.noRegister' | t }}</p>
+      } @else {
+        <form [formGroup]="openForm" (ngSubmit)="openShift()" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end">
+          <div class="field"><label for="oreg">{{ 'reg.register' | t }}</label>
+            <select id="oreg" formControlName="registerId">
+              <option value="">—</option>
+              @for (r of myRegisters(); track r.id) { <option [value]="r.id">{{ r.name }}</option> }
+            </select></div>
+          <div class="field"><label for="ofl">{{ 'reg.openingFloat' | t }}</label>
+            <input id="ofl" type="number" min="0" step="0.01" inputmode="decimal" formControlName="openingFloat"></div>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'reg.openShift' | t }}</button>
+        </form>
+      }
+    }
+  </section>
+}
+
+@if (canView) {
+  <section class="card card-flush">
+    <div class="toolbar">
+      <div class="filters">
+        <select (change)="setStatus($any($event.target).value)" [attr.aria-label]="'common.status' | t">
+          <option value="">{{ 'common.allStatuses' | t }}</option>
+          <option value="OPEN">{{ 'reg.status.OPEN' | t }}</option>
+          <option value="CLOSED">{{ 'reg.status.CLOSED' | t }}</option>
+        </select>
+        <label class="check"><input type="checkbox" (change)="setNeedsReview($any($event.target).checked)"> {{ 'reg.needsReview' | t }}</label>
+      </div>
+    </div>
+    @if (history(); as h) {
+      @if (h.items.length === 0) {
+        <div class="empty"><span class="icon">💵</span>{{ 'reg.empty' | t }}</div>
+      } @else {
+        <div class="table-wrap"><table class="table responsive">
+          <thead><tr>
+            <th>{{ 'reg.shift' | t }}</th><th>{{ 'reg.register' | t }}</th>
+            @if (!auth.branchId()) { <th>{{ 'common.branch' | t }}</th> }
+            <th>{{ 'reg.cashier' | t }}</th><th class="hide-tablet-down">{{ 'reg.since' | t }}</th>
+            <th class="num">{{ 'reg.variance' | t }}</th><th>{{ 'common.status' | t }}</th><th></th>
+          </tr></thead>
+          <tbody>
+            @for (s of h.items; track s.id) {
+              <tr>
+                <td [attr.data-label]="'reg.shift' | t" class="mono">{{ s.number }}</td>
+                <td [attr.data-label]="'reg.register' | t">{{ s.registerName }}</td>
+                @if (!auth.branchId()) { <td [attr.data-label]="'common.branch' | t">{{ branchName(s.branchId) }}</td> }
+                <td [attr.data-label]="'reg.cashier' | t">{{ s.openedByName }}</td>
+                <td [attr.data-label]="'reg.since' | t" class="hide-tablet-down">{{ s.openedAt | dt }}</td>
+                <td [attr.data-label]="'reg.variance' | t" class="num nowrap" [class.short]="s.variance !== null && s.variance < 0">@if (s.variance !== null) { {{ money(s.variance, s.branchId) }} } @else { — }</td>
+                <td [attr.data-label]="'common.status' | t">
+                  <span class="badge" [class]="s.status === 'OPEN' ? 'badge badge-info' : 'badge badge-success'">{{ 'reg.status.' + s.status | t }}</span>
+                  @if (s.reviewRequired && !s.reviewed) { <span class="badge badge-warning">{{ 'reg.toReview' | t }}</span> }
+                </td>
+                <td class="actions"><button type="button" class="btn btn-sm" (click)="openDetail(s)">{{ 'common.details' | t }}</button></td>
+              </tr>
+            }
+          </tbody>
+        </table></div>
+        <div class="pager"><app-pagination [data]="h" (pageChange)="goTo($event)" /></div>
+      }
+    }
+  </section>
+}
+
+@if (detail(); as d) {
+  <app-modal [title]="d.summary.number" size="lg" (closed)="detail.set(null)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <dl class="kv">
+      <dt>{{ 'reg.register' | t }}</dt><dd>{{ d.summary.registerName }}</dd>
+      <dt>{{ 'common.branch' | t }}</dt><dd>{{ branchName(d.summary.branchId) }}</dd>
+      <dt>{{ 'reg.cashier' | t }}</dt><dd>{{ d.summary.openedByName }} · {{ d.summary.openedAt | dt }}</dd>
+      @if (d.closedByName) { <dt>{{ 'reg.closedBy' | t }}</dt><dd>{{ d.closedByName }} · {{ d.summary.closedAt | dt }}</dd> }
+      <dt>{{ 'reg.openingFloat' | t }}</dt><dd>{{ money(d.openingFloat, d.summary.branchId) }}</dd>
+      <dt>{{ 'reg.cashSales' | t }}</dt><dd>{{ money(d.cashSales, d.summary.branchId) }}</dd>
+      <dt>{{ 'reg.cashRefunds' | t }}</dt><dd>{{ money(d.cashRefunds, d.summary.branchId) }}</dd>
+      <dt>{{ 'reg.paidIn' | t }}</dt><dd>{{ money(d.paidIn, d.summary.branchId) }}</dd>
+      <dt>{{ 'reg.paidOut' | t }}</dt><dd>{{ money(d.paidOut, d.summary.branchId) }}</dd>
+      @if (d.expectedCash !== null) { <dt>{{ 'reg.expected' | t }}</dt><dd class="strong">{{ money(d.expectedCash, d.summary.branchId) }}</dd> }
+      @if (d.summary.countedCash !== null) { <dt>{{ 'reg.counted' | t }}</dt><dd class="strong">{{ money(d.summary.countedCash, d.summary.branchId) }}</dd> }
+      @if (d.summary.variance !== null) { <dt>{{ 'reg.variance' | t }}</dt><dd class="strong" [class.short]="d.summary.variance < 0">{{ money(d.summary.variance, d.summary.branchId) }}</dd> }
+      @if (d.notes) { <dt>{{ 'common.notes' | t }}</dt><dd>{{ d.notes }}</dd> }
+      @if (d.reviewedByName) { <dt>{{ 'reg.reviewedBy' | t }}</dt><dd>{{ d.reviewedByName }}@if (d.reviewNote) { · {{ d.reviewNote }} }</dd> }
+    </dl>
+    @if (d.movements.length > 0) {
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'reg.type' | t }}</th><th>{{ 'common.reason' | t }}</th><th class="num">{{ 'reg.amount' | t }}</th></tr></thead>
+        <tbody>@for (m of d.movements; track m.id) {
+          <tr><td>{{ m.createdAt | dt }}</td><td>{{ 'reg.move.' + m.type | t }}</td><td>{{ m.reason }}</td><td class="num">{{ money(m.amount, d.summary.branchId) }}</td></tr>
+        }</tbody>
+      </table></div>
+    }
+    <ng-container slot="footer">
+      @if (d.summary.reviewRequired && !d.summary.reviewed && d.summary.branchId === auth.branchId()) {
+        <button *appCan="'REGISTER_MANAGE'" type="button" class="btn btn-primary" (click)="openDialog('review')">{{ 'reg.review' | t }}</button>
+      }
+      <button type="button" class="btn" (click)="detail.set(null)">{{ 'common.close' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (dialog() === 'in' || dialog() === 'out') {
+  <app-modal [title]="(dialog() === 'in' ? 'reg.paidIn' : 'reg.paidOut') | t" size="sm" (closed)="dialog.set(null)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <form id="moveForm" [formGroup]="moveForm" (ngSubmit)="submitMove()">
+      <div class="field"><label for="mamt">{{ 'reg.amount' | t }}</label><input id="mamt" type="number" min="0.01" step="0.01" inputmode="decimal" formControlName="amount"></div>
+      <div class="field"><label for="mrs">{{ 'common.reason' | t }}</label><input id="mrs" type="text" maxlength="200" formControlName="reason"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="moveForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (dialog() === 'close') {
+  <app-modal [title]="'reg.closeShift' | t" size="sm" (closed)="dialog.set(null)">
+    <p class="muted">{{ 'reg.closeHelp' | t }}</p>
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <form id="closeForm" [formGroup]="closeForm" (ngSubmit)="submitClose()">
+      <div class="field"><label for="ccash">{{ 'reg.counted' | t }}</label><input id="ccash" type="number" min="0" step="0.01" inputmode="decimal" formControlName="countedCash"></div>
+      <div class="field"><label for="cnotes">{{ 'common.notes' | t }}</label><input id="cnotes" type="text" maxlength="500" formControlName="notes"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="closeForm" class="btn btn-primary" [disabled]="busy()">{{ 'reg.closeShift' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (dialog() === 'review') {
+  <app-modal [title]="'reg.review' | t" size="sm" (closed)="dialog.set(null)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <form id="reviewForm" [formGroup]="reviewForm" (ngSubmit)="submitReview()">
+      <div class="field"><label for="rnote">{{ 'common.notes' | t }}</label><input id="rnote" type="text" maxlength="300" formControlName="note"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="reviewForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.confirm' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (dialog() === 'manage') {
+  <app-modal [title]="'reg.manage' | t" (closed)="dialog.set(null)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <h4>{{ 'reg.registers' | t }}</h4>
+    @for (r of branchRegisters(); track r.id) {
+      <div class="field" style="display:flex; gap:8px; align-items:center">
+        <span style="flex:1" [style.opacity]="r.active ? 1 : 0.5">{{ r.name }}</span>
+        <button type="button" class="btn btn-sm" (click)="toggleRegister(r)">{{ (r.active ? 'reg.switchOff' : 'reg.switchOn') | t }}</button>
+      </div>
+    }
+    <form [formGroup]="registerForm" (ngSubmit)="addRegister()" style="display:flex; gap:8px; align-items:flex-end">
+      <div class="field" style="flex:1"><label for="rname">{{ 'reg.newRegister' | t }}</label><input id="rname" type="text" maxlength="60" formControlName="name"></div>
+      <button type="submit" class="btn">{{ 'common.add' | t }}</button>
+    </form>
+    <h4>{{ 'reg.rules' | t }}</h4>
+    <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
+      <label class="check"><input type="checkbox" formControlName="requireShiftForCash"> {{ 'reg.requireShift' | t }}</label>
+      <div class="field"><label for="stol">{{ 'reg.tolerance' | t }}</label><input id="stol" type="number" min="0" step="0.01" inputmode="decimal" formControlName="varianceTolerance">
+        <span class="hint">{{ 'reg.toleranceHint' | t }}</span></div>
+      <button type="submit" class="btn btn-primary">{{ 'common.save' | t }}</button>
+    </form>
+    <ng-container slot="footer"><button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.close' | t }}</button></ng-container>
+  </app-modal>
+}

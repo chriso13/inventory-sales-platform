@@ -1,0 +1,38 @@
+<app-page-header [title]="(id() ? 'customers.edit' : 'customers.add') | t" />
+@if (loading()) {
+  <div class="loading"><span class="spinner"></span></div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+
+    <div class="field">
+      <span class="label">{{ 'common.type' | t }}</span>
+      <div class="seg" role="radiogroup">
+        <button type="button" role="radio" [attr.aria-checked]="type() === 'INDIVIDUAL'" [class.on]="type() === 'INDIVIDUAL'" (click)="setType('INDIVIDUAL')">{{ 'customers.type.INDIVIDUAL' | t }}</button>
+        <button type="button" role="radio" [attr.aria-checked]="type() === 'BUSINESS'" [class.on]="type() === 'BUSINESS'" (click)="setType('BUSINESS')">{{ 'customers.type.BUSINESS' | t }}</button>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      @if (type() === 'BUSINESS') {
+        <div class="field full"><label for="co" class="req">{{ 'customers.company' | t }}</label><input id="co" type="text" formControlName="companyName"></div>
+      } @else {
+        <div class="field"><label for="fn" class="req">{{ 'customers.firstName' | t }}</label><input id="fn" type="text" formControlName="firstName" autocomplete="given-name"></div>
+        <div class="field"><label for="ln" class="req">{{ 'customers.lastName' | t }}</label><input id="ln" type="text" formControlName="lastName" autocomplete="family-name"></div>
+      }
+      <div class="field"><label for="em">{{ 'common.email' | t }}</label><input id="em" type="email" formControlName="email" autocomplete="email" [class.invalid]="form.controls.email.touched && form.controls.email.invalid"></div>
+      <div class="field"><label for="ph">{{ 'common.phone' | t }}</label><input id="ph" type="tel" formControlName="phone" autocomplete="tel"></div>
+      <div class="field full"><label for="ad">{{ 'common.address' | t }}</label><input id="ad" type="text" formControlName="addressLine" autocomplete="street-address"></div>
+      <div class="field"><label for="ci">{{ 'common.city' | t }}</label><input id="ci" type="text" formControlName="city"></div>
+      <div class="field"><label for="st">{{ 'common.state' | t }}</label><input id="st" type="text" formControlName="state"></div>
+      <div class="field"><label for="pc">{{ 'common.postalCode' | t }}</label><input id="pc" type="text" formControlName="postalCode" autocomplete="postal-code"></div>
+      <div class="field"><label for="cy">{{ 'common.country' | t }}</label><input id="cy" type="text" formControlName="country"></div>
+      <div class="field"><label for="pl">{{ 'customers.priceLevel' | t }}</label><select id="pl" formControlName="priceLevel"><option value="RETAIL">{{ 'customers.level.RETAIL' | t }}</option><option value="WHOLESALE">{{ 'customers.level.WHOLESALE' | t }}</option></select></div>
+      <div class="field full"><label for="nt">{{ 'common.notes' | t }}</label><textarea id="nt" formControlName="notes"></textarea></div>
+    </div>
+    <div class="form-actions">
+      <a class="btn" routerLink="/customers">{{ 'common.cancel' | t }}</a>
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </div>
+  </form>
+}

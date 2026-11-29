@@ -1,0 +1,3 @@
+package com.isp.purchasing.domain;
+
+public enum PoStatus { DRAFT, PENDING_APPROVAL, APPROVED, PARTIALLY_RECEIVED, RECEIVED, CLOSED, REJECTED, CANCELLED }

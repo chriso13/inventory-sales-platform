@@ -1,0 +1,8 @@
+:host { display: block; }
+.list, .items, .pick { list-style: none; margin: 0; padding: 0; }
+.list > li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.list > li:last-child { border-bottom: 0; }
+.items { margin-top: 4px; color: var(--text-muted); }
+.err { color: var(--danger); }
+.pick li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.pick input { width: 84px; text-align: center; }

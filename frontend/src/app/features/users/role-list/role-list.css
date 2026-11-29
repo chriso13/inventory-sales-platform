@@ -1,0 +1,8 @@
+:host { display: block; }
+.role h3 { margin: 0; }
+.perms { display: flex; flex-wrap: wrap; gap: 4px; }
+.foot { margin-top: 12px; }
+.groups { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 8px; }
+fieldset { border: 1px solid var(--border); border-radius: var(--radius-sm); margin: 0; padding: 4px 12px 10px; min-width: 0; }
+legend { padding: 0 4px; font-weight: 700; }
+.check { align-items: flex-start; padding: 4px 0; }

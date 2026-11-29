@@ -1,0 +1,27 @@
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: var(--space-3); min-width: 0; }
+.field > label, .label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+.field .error { color: var(--danger); font-size: 0.82rem; }
+.field .hint { color: var(--text-muted); font-size: 0.8rem; }
+.req::after { content: ' *'; color: var(--danger); }
+
+input[type='text'], input[type='email'], input[type='password'], input[type='number'], input[type='tel'],
+input[type='date'], input[type='search'], input[type='url'], select, textarea, .input {
+  width: 100%; min-height: 40px; padding: 8px 12px; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+textarea { min-height: 84px; resize: vertical; }
+input:focus, select:focus, textarea:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); }
+input.invalid, select.invalid, textarea.invalid { border-color: var(--danger); }
+input:disabled, select:disabled, textarea:disabled { background: var(--surface-2); color: var(--text-muted); }
+@media (pointer: coarse) {
+  input[type='text'], input[type='email'], input[type='password'], input[type='number'], input[type='tel'],
+  input[type='date'], input[type='search'], select { min-height: var(--tap); font-size: 16px; /* no zoom on iOS */ }
+}
+
+.check { display: flex; align-items: center; gap: var(--space-2); min-height: 32px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--brand); }
+
+.form-grid { display: grid; gap: 0 var(--space-4); grid-template-columns: 1fr; }
+@media (min-width: 640px) { .form-grid { grid-template-columns: repeat(2, 1fr); } .form-grid .full { grid-column: 1 / -1; } }
+.form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-4); }
+@media (max-width: 479px) { .form-actions .btn { flex: 1 1 100%; } }

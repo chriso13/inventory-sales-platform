@@ -1,0 +1,5 @@
+<div class="box card">
+  <div class="code">{{ forbidden ? '403' : '404' }}</div>
+  <h2>{{ (forbidden ? 'error.forbidden' : 'error.notFound') | t }}</h2>
+  <a class="btn btn-primary" routerLink="/dashboard">{{ 'common.backHome' | t }}</a>
+</div>

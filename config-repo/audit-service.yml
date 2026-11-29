@@ -1,0 +1,30 @@
+server:
+  port: 8094
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/audit_db
+    username: ${DB_USER:isp}
+    password: ${DB_PASSWORD:isp_dev_password}
+  flyway:
+    enabled: true
+
+# This service only receives audit lines; it publishes nothing, so it has no outbox
+messaging:
+  outbox:
+    enabled: false
+
+audit:
+  # Key that signs the daily checkpoints. Override in every environment and keep it OUTSIDE the database.
+  signing-key: ${AUDIT_SIGNING_KEY:dev-audit-signing-key-change-me}
+  # A copy of every checkpoint is appended to a file here, which should live on a different disk or be shipped off the server
+  checkpoint-dir: ${AUDIT_CHECKPOINT_DIR:./audit-checkpoints}
+  checkpoint-cron: "0 5 0 * * *"
+  # Nightly re-check of the whole chain (also raises a critical alert when it fails)
+  verify-cron: "0 30 0 * * *"
+  # Monthly sealed copies of old lines (only when "archive after N months" is set in the audit settings)
+  archive-cron: "0 10 2 * * *"
+  archive-dir: ${AUDIT_ARCHIVE_DIR:./audit-archives}
+  reports:
+    cron: "0 15 1 * * *"
+    zone: ${AUDIT_REPORT_ZONE:America/New_York}

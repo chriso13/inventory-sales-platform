@@ -1,0 +1,48 @@
+<section class="card">
+  <div class="spread">
+    <h2>{{ 'returns.title' | t }}</h2>
+    @if (canReturn()) { <button type="button" class="btn" (click)="start()">{{ 'returns.new' | t }}</button> }
+  </div>
+  @if (returns().length === 0) {
+    <p class="muted">{{ 'returns.none' | t }}</p>
+  } @else {
+    <ul class="list">
+      @for (r of returns(); track r.id) {
+        <li>
+          <div class="spread">
+            <span class="strong">{{ r.amount | money }}</span>
+            <app-status-badge [status]="r.status" />
+          </div>
+          <div class="muted small">{{ r.createdAt | dt }} · {{ r.createdByName }}</div>
+          <div class="small">{{ r.reason }}</div>
+          <ul class="items small">
+            @for (l of r.lines; track l.productId + l.unit) { <li>{{ l.quantity }} × {{ nameOf(l.productId) }}@if (l.unit === 'CASE') { <span class="muted"> ({{ 'sales.caseWord' | t }})</span> }</li> }
+          </ul>
+          @if (r.failureReason) { <div class="small err">{{ r.failureReason }}</div> }
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+@if (open()) {
+  <app-modal [title]="'returns.new' | t" (closed)="open.set(false)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <p class="muted">{{ 'returns.help' | t }}</p>
+    <ul class="pick">
+      @for (l of sale().lines; track l.lineNo) {
+        @if (left(l) > 0) {
+          <li>
+            <div><div class="strong">{{ l.productName }}@if (l.unit === 'CASE') { <span class="muted"> ({{ 'sales.caseOf' | t: { n: l.unitsPerCase ?? 0 } }})</span> }</div><div class="muted small">{{ 'returns.available' | t: { n: left(l) } }} · {{ l.unitPrice | money }}</div></div>
+            <input type="number" min="0" [max]="left(l)" step="1" inputmode="numeric" [value]="qty()[key(l)] || 0" (input)="setQty(key(l), left(l), $any($event.target).value)" [attr.aria-label]="l.productName">
+          </li>
+        }
+      }
+    </ul>
+    <div class="field"><label for="rr" class="req">{{ 'common.reason' | t }}</label><input id="rr" type="text" maxlength="300" [value]="reason()" (input)="reason.set($any($event.target).value)"></div>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="open.set(false)">{{ 'common.cancel' | t }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit()">{{ 'returns.confirm' | t }}</button>
+    </ng-container>
+  </app-modal>
+}

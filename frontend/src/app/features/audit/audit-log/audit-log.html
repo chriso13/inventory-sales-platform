@@ -1,0 +1,179 @@
+<app-page-header [title]="'audit.title' | t" [subtitle]="'audit.subtitle' | t" />
+
+<div class="card card-flush">
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'records'" [class.on]="tab() === 'records'" (click)="setTab('records')">{{ 'audit.tab.records' | t }}</button>
+    @if (auth.has('AUDIT_DASHBOARD')) {
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'dashboard'" [class.on]="tab() === 'dashboard'" (click)="setTab('dashboard')">{{ 'audit.tab.dashboard' | t }}</button>
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'alerts'" [class.on]="tab() === 'alerts'" (click)="setTab('alerts')">{{ 'audit.tab.alerts' | t }}</button>
+    }
+    @if (auth.has('AUDIT_REPORT_MANAGE')) {
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'reports'" [class.on]="tab() === 'reports'" (click)="setTab('reports')">{{ 'audit.tab.reports' | t }}</button>
+    }
+    @if (auth.has('AUDIT_SETTINGS')) {
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'settings'" [class.on]="tab() === 'settings'" (click)="setTab('settings')">{{ 'audit.tab.settings' | t }}</button>
+    }
+    @if (auth.has('AUDIT_VERIFY')) {
+      <button type="button" role="tab" [attr.aria-selected]="tab() === 'integrity'" [class.on]="tab() === 'integrity'" (click)="setTab('integrity')">{{ 'audit.tab.integrity' | t }}</button>
+    }
+  </div>
+
+  @if (tab() === 'records') {
+    <div class="toolbar">
+      <div class="filters">
+        <input type="search" [placeholder]="'audit.search' | t" (input)="onSearch($any($event.target).value)" [attr.aria-label]="'audit.search' | t">
+        <select (change)="set('module', $any($event.target).value)" [attr.aria-label]="'audit.module' | t">
+          <option value="">{{ 'audit.allModules' | t }}</option>
+          @for (m of meta()?.modules ?? []; track m) { <option [value]="m">{{ m }}</option> }
+        </select>
+        <select (change)="set('action', $any($event.target).value)" [attr.aria-label]="'audit.action' | t">
+          <option value="">{{ 'audit.allActions' | t }}</option>
+          @for (a of meta()?.actions ?? []; track a) { <option [value]="a">{{ a }}</option> }
+        </select>
+        <select (change)="set('outcome', $any($event.target).value)" [attr.aria-label]="'audit.outcome' | t">
+          <option value="">{{ 'audit.allOutcomes' | t }}</option>
+          @for (o of meta()?.outcomes ?? []; track o) { <option [value]="o">{{ 'audit.outcome.' + o | t }}</option> }
+        </select>
+        <label class="check">{{ 'common.from' | t }} <input type="date" (change)="setDate('from', $any($event.target).value)"></label>
+        <label class="check">{{ 'common.to' | t }} <input type="date" (change)="setDate('to', $any($event.target).value)"></label>
+        @if (auth.has('AUDIT_EXPORT')) {
+          <select #fmt [disabled]="exporting()" (change)="exportAs(fmt.value); fmt.value = ''" [attr.aria-label]="'audit.export' | t">
+            <option value="">{{ 'audit.export' | t }}…</option>
+            <option value="XLSX">Excel (.xlsx)</option>
+            <option value="PDF">PDF</option>
+            <option value="CSV">CSV</option>
+          </select>
+        }
+      </div>
+    </div>
+
+    @if (loading() && !data()) {
+      <div class="loading"><span class="spinner"></span></div>
+    } @else if (data(); as d) {
+      @if (d.items.length === 0) {
+        <div class="empty"><span class="icon">🔎</span>{{ 'audit.empty' | t }}</div>
+      } @else {
+        <div class="table-wrap">
+          <table class="table responsive">
+            <thead><tr>
+              <th>{{ 'common.date' | t }}</th><th>{{ 'audit.module' | t }}</th><th>{{ 'audit.action' | t }}</th>
+              <th>{{ 'audit.summary' | t }}</th><th class="hide-tablet-down">{{ 'audit.actor' | t }}</th><th></th>
+            </tr></thead>
+            <tbody>
+              @for (r of d.items; track r.id) {
+                <tr>
+                  <td [attr.data-label]="'common.date' | t" class="nowrap">{{ r.occurredAt | dt }}</td>
+                  <td [attr.data-label]="'audit.module' | t">{{ r.module }}</td>
+                  <td [attr.data-label]="'audit.action' | t"><span [class]="'badge ' + badge(r)">{{ r.action }}</span></td>
+                  <td [attr.data-label]="'audit.summary' | t">{{ r.summary || r.entityLabel || '—' }}</td>
+                  <td [attr.data-label]="'audit.actor' | t" class="hide-tablet-down">{{ r.actorName || '—' }}</td>
+                  <td class="actions"><button type="button" class="btn btn-sm" (click)="open(r)">{{ 'common.details' | t }}</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+      }
+    }
+  } @else if (tab() === 'dashboard') {
+    <app-audit-dashboard />
+  } @else if (tab() === 'alerts') {
+    <app-audit-alerts />
+  } @else if (tab() === 'reports') {
+    <app-audit-reports />
+  } @else if (tab() === 'settings') {
+    <app-audit-settings />
+  } @else {
+    <div class="card-body">
+      <p class="muted">{{ 'audit.integrity.help' | t }}</p>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.75rem 0">
+        <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="verify()"><app-icon name="shield" /> {{ 'audit.integrity.verify' | t }}</button>
+        <button type="button" class="btn" [disabled]="busy()" (click)="seal()">{{ 'audit.integrity.seal' | t }}</button>
+      </div>
+
+      @if (busy()) { <div class="loading"><span class="spinner"></span></div> }
+      @if (result(); as r) {
+        @if (r.ok) {
+          <div class="alert alert-success" role="status">{{ 'audit.integrity.ok' | t: { n: r.checked, c: r.checkpointsChecked } }}</div>
+        } @else {
+          <div class="alert alert-danger" role="alert">
+            <strong>{{ 'audit.integrity.broken' | t }}</strong>
+            <ul>
+              @for (p of r.problems; track p) { <li>{{ p }}</li> }
+            </ul>
+          </div>
+        }
+        <p class="small muted">{{ 'audit.integrity.checkedAt' | t }} {{ r.verifiedAt | dt }}</p>
+      }
+
+      <h3>{{ 'audit.integrity.checkpoints' | t }}</h3>
+      @if (checkpoints().length === 0) {
+        <p class="muted">{{ 'audit.integrity.noCheckpoints' | t }}</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="table responsive">
+            <thead><tr><th>{{ 'common.date' | t }}</th><th class="num">{{ 'audit.integrity.records' | t }}</th><th>{{ 'audit.integrity.hash' | t }}</th><th>{{ 'audit.integrity.kind' | t }}</th></tr></thead>
+            <tbody>
+              @for (c of checkpoints(); track c.id) {
+                <tr>
+                  <td [attr.data-label]="'common.date' | t" class="nowrap">{{ c.takenAt | dt }}</td>
+                  <td [attr.data-label]="'audit.integrity.records' | t" class="num">{{ c.recordCount }}</td>
+                  <td [attr.data-label]="'audit.integrity.hash' | t" class="mono">{{ shortHash(c.lastHash) }}</td>
+                  <td [attr.data-label]="'audit.integrity.kind' | t">{{ c.kind }}{{ c.takenBy ? ' · ' + c.takenBy : '' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <app-audit-runs />
+    </div>
+  }
+</div>
+
+@if (detail(); as d) {
+  <app-modal [title]="d.action" size="lg" (closed)="close()">
+    <dl class="kv">
+      <dt>{{ 'common.date' | t }}</dt><dd>{{ d.occurredAt | dt }}</dd>
+      <dt>{{ 'audit.module' | t }}</dt><dd>{{ d.module }}@if (d.service) { <span class="muted"> · {{ d.service }}</span> }</dd>
+      <dt>{{ 'audit.outcome' | t }}</dt><dd><span [class]="'badge ' + badge(d)">{{ 'audit.outcome.' + d.outcome | t }}</span></dd>
+      <dt>{{ 'audit.actor' | t }}</dt><dd>{{ d.actorName || '—' }}@if (d.ipAddress) { <span class="muted"> · {{ d.ipAddress }}</span> }</dd>
+      @if (d.entityType) { <dt>{{ 'audit.record' | t }}</dt><dd>{{ d.entityType }} · {{ d.entityLabel || d.entityId }}</dd> }
+      @if (d.summary) { <dt>{{ 'audit.summary' | t }}</dt><dd>{{ d.summary }}</dd> }
+      @if (d.reason) { <dt>{{ 'audit.reason' | t }}</dt><dd>{{ d.reason }}</dd> }
+      <dt>{{ 'audit.level' | t }}</dt><dd>{{ d.sensitivity }}</dd>
+    </dl>
+
+    @if (changes().length > 0) {
+      <h3>{{ 'audit.changes' | t }}</h3>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>{{ 'audit.field' | t }}</th><th>{{ 'audit.before' | t }}</th><th>{{ 'audit.after' | t }}</th></tr></thead>
+          <tbody>
+            @for (c of changes(); track c.field) {
+              <tr><td class="strong">{{ c.field }}</td><td>{{ c.before }}</td><td>{{ c.after }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (related().length > 0) {
+      <h3>{{ 'audit.related' | t }}</h3>
+      <ul style="list-style:none;padding:0;margin:0;display:grid;gap:.4rem">
+        @for (r of related(); track r.id) {
+          <li>
+            <button type="button" class="btn btn-sm" style="text-align:left;white-space:normal" (click)="open(r)">
+              {{ r.occurredAt | dt }} · {{ r.module }} {{ r.action }}@if (r.summary) { — {{ r.summary }} }
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    <p class="small muted mono">{{ 'audit.hash' | t }}: {{ shortHash(d.hash) }}</p>
+    <ng-container slot="footer"><button type="button" class="btn" (click)="close()">{{ 'common.close' | t }}</button></ng-container>
+  </app-modal>
+}

@@ -1,0 +1,116 @@
+<app-page-header [title]="'dashboard.title' | t" [subtitle]="'dashboard.hello' | t: { name: auth.user()?.fullName || '' }">
+</app-page-header>
+
+@if (loading()) {
+  <div class="loading"><span class="spinner"></span></div>
+} @else {
+  <div class="grid stats">
+    @if (canSales) {
+      <div class="card stat stat-accent">
+        <span class="label">{{ 'dashboard.salesToday' | t }}</span>
+        <span class="value">{{ todayTotal() | money }}</span>
+        <span class="hint">{{ 'dashboard.ordersCount' | t: { n: todayCount() } }}</span>
+      </div>
+      <div class="card stat stat-ok">
+        <span class="label">{{ 'dashboard.salesWeek' | t }}</span>
+        <span class="value">{{ weekTotal() | money }}</span>
+        <span class="hint">{{ 'dashboard.last7' | t }}</span>
+      </div>
+    }
+    @if (stock(); as s) {
+      <div class="card stat">
+        <span class="label">{{ 'dashboard.products' | t }}</span>
+        <span class="value">{{ s.totalProducts | num }}</span>
+        <span class="hint">{{ 'dashboard.units' | t: { n: s.totalStockUnits } }}</span>
+      </div>
+      <div class="card stat stat-warn">
+        <span class="label">{{ 'dashboard.lowStock' | t }}</span>
+        <span class="value">{{ s.lowStockProducts | num }}</span>
+        <a class="hint" routerLink="/inventory" [queryParams]="{ low: 1 }">{{ 'dashboard.viewList' | t }}</a>
+      </div>
+      <div class="card stat stat-danger">
+        <span class="label">{{ 'dashboard.outOfStock' | t }}</span>
+        <span class="value">{{ s.outOfStockProducts | num }}</span>
+        <a class="hint" routerLink="/inventory" [queryParams]="{ out: 1 }">{{ 'dashboard.viewList' | t }}</a>
+      </div>
+      <div class="card stat">
+        <span class="label">{{ 'dashboard.inventoryValue' | t }}</span>
+        <span class="value">{{ s.inventoryValue | money }}</span>
+      </div>
+    }
+  </div>
+
+  <div class="two-col below">
+    <div class="stack">
+      @if (canSales) {
+        <section class="card">
+          <h2>{{ 'dashboard.salesChart' | t }}</h2>
+          <div class="bars" role="img" [attr.aria-label]="'dashboard.salesChart' | t">
+            @for (b of bars(); track $index) {
+              <div class="bar-col" [title]="b.total | money">
+                <span class="bar-value hide-phone">{{ b.total > 0 ? (b.total | money) : '' }}</span>
+                <div class="bar" [style.height.%]="b.height"></div>
+                <span class="bar-label">{{ b.label }}</span>
+              </div>
+            }
+          </div>
+        </section>
+        <section class="card card-flush">
+          <div class="spread pad"><h2>{{ 'dashboard.recentSales' | t }}</h2><a routerLink="/sales">{{ 'common.viewAll' | t }}</a></div>
+          @if (recent().length === 0) {
+            <div class="empty">{{ 'common.noData' | t }}</div>
+          } @else {
+            <div class="table-wrap">
+              <table class="table responsive">
+                <thead><tr><th>{{ 'sales.number' | t }}</th><th>{{ 'sales.customer' | t }}</th><th>{{ 'common.status' | t }}</th><th class="num">{{ 'common.total' | t }}</th></tr></thead>
+                <tbody>
+                  @for (s of recent(); track s.id) {
+                    <tr class="clickable" [routerLink]="['/sales', s.id]">
+                      <td [attr.data-label]="'sales.number' | t"><a [routerLink]="['/sales', s.id]">{{ s.saleNumber }}</a></td>
+                      <td [attr.data-label]="'sales.customer' | t">{{ s.customerName || ('sales.walkIn' | t) }}</td>
+                      <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="s.status" /></td>
+                      <td class="num" [attr.data-label]="'common.total' | t">{{ s.total | money }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    <div class="stack">
+      <section class="card">
+        <h2>{{ 'dashboard.quick' | t }}</h2>
+        <div class="quick">
+          @if (auth.has('SALE_CREATE')) { <a class="btn btn-primary" routerLink="/pos"><app-icon name="cart" /> {{ 'nav.pos' | t }}</a> }
+          @if (auth.has('PRODUCT_CREATE')) { <a class="btn" routerLink="/products/new"><app-icon name="plus" /> {{ 'products.add' | t }}</a> }
+          @if (auth.has('CUSTOMER_MANAGE')) { <a class="btn" routerLink="/customers/new"><app-icon name="users" /> {{ 'customers.add' | t }}</a> }
+          @if (auth.has('INVENTORY_ADJUST')) { <a class="btn" routerLink="/inventory"><app-icon name="stock" /> {{ 'dashboard.receiveStock' | t }}</a> }
+          @if (auth.has('REPORT_VIEW')) { <a class="btn" routerLink="/reports"><app-icon name="chart" /> {{ 'nav.reports' | t }}</a> }
+        </div>
+      </section>
+      @if (stock(); as s) {
+        <section class="card">
+          <h2>{{ 'dashboard.recentMovements' | t }}</h2>
+          @if (s.recentMovements.length === 0) {
+            <div class="empty">{{ 'common.noData' | t }}</div>
+          } @else {
+            <ul class="moves">
+              @for (m of s.recentMovements; track m.id) {
+                <li>
+                  <div>
+                    <div class="strong">{{ m.sku }}</div>
+                    <div class="muted small">{{ ('movement.' + m.type) | t }} · {{ m.createdAt | dt }}</div>
+                  </div>
+                  <span class="qty" [class.pos]="m.quantityDelta > 0" [class.neg]="m.quantityDelta < 0">{{ m.quantityDelta > 0 ? '+' : '' }}{{ m.quantityDelta }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </div>
+  </div>
+}

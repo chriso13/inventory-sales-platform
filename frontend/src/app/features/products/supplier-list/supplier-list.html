@@ -1,0 +1,61 @@
+<app-page-header [title]="'products.suppliers' | t">
+  <a class="btn" routerLink="/products"><app-icon name="back" /> {{ 'nav.products' | t }}</a>
+  <button *appCan="'PRODUCT_EDIT'" type="button" class="btn btn-primary" (click)="open('new')"><app-icon name="plus" /> {{ 'suppliers.add' | t }}</button>
+</app-page-header>
+
+<div class="card card-flush">
+  @if (loading()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (items().length === 0) {
+    <div class="empty"><span class="icon">🚚</span>{{ 'suppliers.empty' | t }}</div>
+  } @else {
+    <div class="table-wrap">
+      <table class="table responsive">
+        <thead><tr><th>{{ 'common.name' | t }}</th><th>{{ 'suppliers.contact' | t }}</th><th class="hide-tablet-down">{{ 'common.email' | t }}</th><th class="hide-tablet-down">{{ 'common.phone' | t }}</th><th>{{ 'common.status' | t }}</th><th></th></tr></thead>
+        <tbody>
+          @for (s of items(); track s.id) {
+            <tr>
+              <td [attr.data-label]="'common.name' | t" class="strong">{{ s.name }}</td>
+              <td [attr.data-label]="'suppliers.contact' | t">{{ s.contactName || '—' }}</td>
+              <td [attr.data-label]="'common.email' | t" class="hide-tablet-down">{{ s.email || '—' }}</td>
+              <td [attr.data-label]="'common.phone' | t" class="hide-tablet-down">{{ s.phone || '—' }}</td>
+              <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="s.active ? 'ACTIVE' : 'INACTIVE'" /></td>
+              <td class="actions">
+                <button *appCan="'PRODUCT_EDIT'" type="button" class="btn btn-sm" (click)="open(s)"><app-icon name="edit" [size]="16" /> {{ 'common.edit' | t }}</button>
+                <button *appCan="'PRODUCT_DELETE'" type="button" class="btn btn-sm btn-ghost" (click)="toDelete.set(s)" [attr.aria-label]="'common.delete' | t"><app-icon name="trash" [size]="16" /></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (editing()) {
+  <app-modal [title]="(editing() === 'new' ? 'suppliers.add' : 'suppliers.edit') | t" (closed)="editing.set(null)">
+    <form id="supForm" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field"><label for="sn" class="req">{{ 'common.name' | t }}</label><input id="sn" type="text" formControlName="name" [class.invalid]="invalid('name')">@if (fieldError('name')) { <span class="error" role="alert">{{ fieldError('name') }}</span> }</div>
+      <div class="form-grid">
+        <div class="field"><label for="sc">{{ 'suppliers.contact' | t }}</label><input id="sc" type="text" formControlName="contactName" [class.invalid]="invalid('contactName')">@if (fieldError('contactName')) { <span class="error" role="alert">{{ fieldError('contactName') }}</span> }</div>
+        <div class="field"><label for="sp">{{ 'common.phone' | t }}</label><input id="sp" type="tel" formControlName="phone" [class.invalid]="invalid('phone')">@if (fieldError('phone')) { <span class="error" role="alert">{{ fieldError('phone') }}</span> }</div>
+        <div class="field full"><label for="se">{{ 'common.email' | t }}</label><input id="se" type="email" formControlName="email" [class.invalid]="invalid('email')">@if (fieldError('email')) { <span class="error" role="alert">{{ fieldError('email') }}</span> }</div>
+        <div class="field full"><label for="sa">{{ 'common.address' | t }}</label><input id="sa" type="text" formControlName="address" [class.invalid]="invalid('address')">@if (fieldError('address')) { <span class="error" role="alert">{{ fieldError('address') }}</span> }</div>
+        <div class="field"><label for="st">{{ 'suppliers.taxId' | t }}</label><input id="st" type="text" formControlName="taxId" [class.invalid]="invalid('taxId')">@if (fieldError('taxId')) { <span class="error" role="alert">{{ fieldError('taxId') }}</span> }</div>
+        <div class="field"><label for="scur">{{ 'suppliers.currency' | t }}</label><input id="scur" type="text" maxlength="3" formControlName="currency" [class.invalid]="invalid('currency')"><span class="hint">{{ 'suppliers.currencyHelp' | t }}</span>@if (fieldError('currency')) { <span class="error" role="alert">{{ fieldError('currency') }}</span> }</div>
+        <div class="field"><label for="sterm">{{ 'suppliers.terms' | t }}</label><input id="sterm" type="number" min="0" max="365" formControlName="paymentTermsDays" [class.invalid]="invalid('paymentTermsDays')"><span class="hint">{{ 'suppliers.termsHelp' | t }}</span>@if (fieldError('paymentTermsDays')) { <span class="error" role="alert">{{ fieldError('paymentTermsDays') }}</span> }</div>
+        <div class="field full"><label for="sno">{{ 'suppliers.notes' | t }}</label><textarea id="sno" rows="2" formControlName="notes" [class.invalid]="invalid('notes')"></textarea>@if (fieldError('notes')) { <span class="error" role="alert">{{ fieldError('notes') }}</span> }</div>
+      </div>
+      <label class="check"><input type="checkbox" formControlName="active"> {{ 'common.active' | t }}</label>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="supForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+@if (toDelete(); as s) {
+  <app-confirm-dialog [title]="'common.delete' | t" [message]="'suppliers.confirmDelete' | t: { name: s.name }" [danger]="true"
+                      [confirmLabel]="'common.delete' | t" [busy]="busy()" (confirmed)="remove()" (cancelled)="toDelete.set(null)" />
+}

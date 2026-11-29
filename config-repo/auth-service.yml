@@ -1,0 +1,23 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/auth_db
+    username: ${DB_USER:isp}
+    password: ${DB_PASSWORD:isp_dev_password}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # schema is owned by Flyway
+  flyway:
+    enabled: true
+
+auth:
+  private-key-location: ${JWT_PRIVATE_KEY:file:./keys/private.pem}
+  issuer: isp-auth-service
+  access-token-ttl: PT15M
+  refresh-token-ttl: P7D
+  max-failed-attempts: 5
+  lock-duration: PT15M
+  admin-password: "${ADMIN_INITIAL_PASSWORD:ChangeMe#2026x}"

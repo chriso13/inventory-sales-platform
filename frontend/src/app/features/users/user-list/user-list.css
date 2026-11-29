@@ -1,0 +1,9 @@
+:host { display: block; }
+.pager { padding: 0 16px 16px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 12px; }
+.checks.one { grid-template-columns: 1fr; }
+.checks .check { align-items: flex-start; }
+
+.pw { display: flex; gap: 8px; align-items: center; }
+.pw input { flex: 1; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; }

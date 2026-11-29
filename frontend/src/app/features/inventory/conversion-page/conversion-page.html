@@ -1,0 +1,164 @@
+<app-page-header [title]="'conversion.title' | t" [subtitle]="'conversion.subtitle' | t">
+  <a class="btn" routerLink="/inventory"><app-icon name="back" /> {{ 'inventory.title' | t }}</a>
+</app-page-header>
+
+<div class="note-box" role="note">{{ 'conversion.note' | t }}</div>
+
+<!-- ============================== new conversion ============================== -->
+<h2 class="section">{{ 'conversion.new' | t }}</h2>
+<div class="card">
+  @if (!canConvert()) {
+    <div class="panel muted">{{ (auth.has('INVENTORY_CONVERT') ? 'conversion.chooseBranch' : 'conversion.noPermission') | t }}</div>
+  } @else {
+    <div class="panel">
+      @if (error() && !confirming()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      @if (last(); as r) {
+        <div class="alert alert-success" role="status">
+          {{ 'conversion.success' | t: { number: r.number, cases: r.casesConverted, units: r.unitsAdded } }}
+        </div>
+      }
+
+      @if (!selected()) {
+        <div class="picker">
+          <label for="pp">{{ 'conversion.pick' | t }}</label>
+          <input id="pp" type="search" [placeholder]="'conversion.search' | t" (input)="onSearchProduct($any($event.target).value)">
+          @if (searching() && results().length === 0) {
+            <span class="spinner"></span>
+          } @else if (results().length === 0) {
+            <p class="muted">{{ 'conversion.noWholesale' | t }}</p>
+          } @else {
+            <div class="pick-list">
+              @for (i of results(); track i.productId) {
+                <button type="button" class="pick" (click)="select(i)">
+                  <span><span class="strong">{{ i.productName }}</span> · <span class="mono">{{ i.sku }}</span></span>
+                  <span class="muted">{{ 'inventory.casesLine' | t: { cases: i.caseOnHand, units: i.caseUnits } }}</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      } @else if (selected(); as s) {
+        <div class="row-actions">
+          <span class="strong">{{ s.productName }}</span> · <span class="mono">{{ s.sku }}</span>
+          <button type="button" class="btn btn-sm btn-ghost" (click)="clear()">{{ 'conversion.change' | t }}</button>
+        </div>
+        <div class="facts">
+          <div class="fact"><span class="label">{{ 'conversion.unitsPerCase' | t }}</span><span class="value">{{ s.unitsPerCase | num }}</span></div>
+          <div class="fact"><span class="label">{{ 'conversion.wholesaleStock' | t }}</span><span class="value">{{ s.caseOnHand | num }}</span></div>
+          <div class="fact"><span class="label">{{ 'conversion.retailStock' | t }}</span><span class="value">{{ s.quantityOnHand | num }}</span></div>
+        </div>
+
+        @if (s.caseOnHand === 0) {
+          <p class="muted">{{ 'conversion.noCases' | t }}</p>
+        } @else {
+          <div class="field cases-input">
+            <label for="cases" class="req">{{ 'conversion.cases' | t }}</label>
+            <input id="cases" type="number" min="1" step="1" inputmode="numeric" [class.invalid]="!!casesError()"
+                   [value]="casesText()" (input)="casesText.set($any($event.target).value)">
+            @if (casesError()) { <span class="error">{{ casesError() }}</span> }
+          </div>
+          <div class="field">
+            <label for="notes">{{ 'conversion.notes' | t }}</label>
+            <input id="notes" type="text" maxlength="300" [value]="notes()" (input)="notes.set($any($event.target).value)">
+          </div>
+
+          @if (preview(); as p) {
+            <div class="preview" aria-live="polite">
+              <div class="row"><span>{{ 'conversion.product' | t }}</span><span class="strong">{{ s.productName }}</span></div>
+              <div class="row"><span>{{ 'conversion.unitsPerCase' | t }}</span><span>{{ p.perCase | num }}</span></div>
+              <div class="row"><span>{{ 'conversion.casesToConvert' | t }}</span><span>{{ p.cases | num }}</span></div>
+              <div class="row"><span>{{ 'conversion.unitsToAdd' | t }}</span><span class="big">{{ p.units | num }}</span></div>
+              <div class="row"><span>{{ 'conversion.remainingWholesale' | t }}</span><span>{{ 'conversion.casesN' | t: { n: p.wholesaleAfter } }}</span></div>
+              <div class="row"><span>{{ 'conversion.retailAfter' | t }}</span><span>{{ p.retailAfter | num }}</span></div>
+            </div>
+          }
+          <div>
+            <button type="button" class="btn btn-primary" [disabled]="!preview()" (click)="openConfirm()">{{ 'conversion.review' | t }}</button>
+          </div>
+        }
+      }
+    </div>
+  }
+</div>
+
+<!-- ============================== history ============================== -->
+<h2 class="section">{{ 'conversion.history' | t }}</h2>
+<div class="toolbar">
+  <input class="search" type="search" [placeholder]="'conversion.searchHistory' | t" (input)="onHistoryQ($any($event.target).value)">
+  <div class="filters">
+    @if (!auth.branchId() && branchList().length > 1) {
+      <select (change)="setBranch($any($event.target).value)" [attr.aria-label]="'inventory.branch' | t">
+        <option value="">{{ 'conversion.allBranches' | t }}</option>
+        @for (b of branchList(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+      </select>
+    }
+    <input type="search" [placeholder]="'conversion.user' | t" [attr.aria-label]="'conversion.user' | t" (input)="onHistoryUser($any($event.target).value)">
+    <input type="date" (change)="setFrom($any($event.target).value)" [attr.aria-label]="'common.from' | t">
+    <input type="date" (change)="setTo($any($event.target).value)" [attr.aria-label]="'common.to' | t">
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty">{{ 'conversion.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr>
+            <th>{{ 'conversion.number' | t }}</th><th>{{ 'common.date' | t }}</th>
+            @if (!auth.branchId()) { <th>{{ 'inventory.branch' | t }}</th> }
+            <th>{{ 'inventory.product' | t }}</th>
+            <th class="num">{{ 'conversion.cases' | t }}</th><th class="num hide-tablet-down">{{ 'conversion.unitsPerCase' | t }}</th>
+            <th class="num">{{ 'conversion.unitsAdded' | t }}</th>
+            <th class="num hide-tablet-down">{{ 'conversion.wholesaleBefore' | t }}</th><th class="num hide-tablet-down">{{ 'conversion.wholesaleAfter' | t }}</th>
+            <th class="hide-tablet-down">{{ 'inventory.by' | t }}</th>
+          </tr></thead>
+          <tbody>
+            @for (c of d.items; track c.id) {
+              <tr>
+                <td [attr.data-label]="'conversion.number' | t" class="mono nowrap">{{ c.number }}</td>
+                <td [attr.data-label]="'common.date' | t" class="nowrap">{{ c.createdAt | dt }}</td>
+                @if (!auth.branchId()) { <td [attr.data-label]="'inventory.branch' | t">{{ branchName(c.branchId) }}</td> }
+                <td [attr.data-label]="'inventory.product' | t"><span class="strong">{{ c.productName }}</span><div class="muted small mono">{{ c.sku }}</div></td>
+                <td [attr.data-label]="'conversion.cases' | t" class="num">{{ c.casesConverted | num }}</td>
+                <td [attr.data-label]="'conversion.unitsPerCase' | t" class="num hide-tablet-down">{{ c.unitsPerCase | num }}</td>
+                <td [attr.data-label]="'conversion.unitsAdded' | t" class="num strong">+{{ c.unitsAdded | num }}</td>
+                <td [attr.data-label]="'conversion.wholesaleBefore' | t" class="num hide-tablet-down">{{ c.wholesaleBefore | num }}</td>
+                <td [attr.data-label]="'conversion.wholesaleAfter' | t" class="num hide-tablet-down">{{ c.wholesaleAfter | num }}</td>
+                <td [attr.data-label]="'inventory.by' | t" class="hide-tablet-down">{{ c.performedBy }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>
+
+<!-- ============================== confirmation ============================== -->
+@if (confirming()) {
+  @if (selected(); as s) {
+    @if (preview(); as p) {
+      <app-modal [title]="'conversion.confirmTitle' | t" size="sm" (closed)="cancelConfirm()">
+        @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+        <p class="muted">{{ 'conversion.confirmText' | t }}</p>
+        <div class="summary">
+          <div class="row"><span>{{ 'conversion.product' | t }}</span><span class="strong">{{ s.productName }} · {{ s.sku }}</span></div>
+          <div class="row"><span>{{ 'conversion.unitsPerCase' | t }}</span><span>{{ p.perCase | num }}</span></div>
+          <div class="row"><span>{{ 'conversion.casesToConvert' | t }}</span><span>{{ p.cases | num }}</span></div>
+          <div class="row"><span>{{ 'conversion.wholesaleChange' | t }}</span><span>{{ s.caseOnHand | num }} → {{ p.wholesaleAfter | num }}</span></div>
+          <div class="row"><span>{{ 'conversion.retailChange' | t }}</span><span>{{ p.retailBefore | num }} → {{ p.retailAfter | num }}</span></div>
+          <div class="row total"><span>{{ 'conversion.unitsToAdd' | t }}</span><span>+{{ p.units | num }}</span></div>
+        </div>
+        <ng-container slot="footer">
+          <button type="button" class="btn" [disabled]="busy()" (click)="cancelConfirm()">{{ 'common.cancel' | t }}</button>
+          <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="confirm()">{{ 'conversion.confirm' | t }}</button>
+        </ng-container>
+      </app-modal>
+    }
+  }
+}

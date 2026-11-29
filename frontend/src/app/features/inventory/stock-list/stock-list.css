@@ -1,0 +1,6 @@
+:host { display: block; }
+.pager { padding: 0 16px 16px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; padding: 0 14px; min-height: 40px; cursor: pointer; }
+.seg button.on { background: var(--brand); color: var(--text-on-brand); }
+@media (max-width: 639px) { .seg { width: 100%; } .seg button { flex: 1; padding: 0 6px; } }

@@ -1,0 +1,3 @@
+package com.isp.credit.domain;
+
+public enum TransactionType { ACCOUNT_OPENED, LIMIT_CHANGE, PURCHASE, REPAYMENT, REVERSAL, STATUS_CHANGE, PAYMENT_FAILED, WRITE_OFF }

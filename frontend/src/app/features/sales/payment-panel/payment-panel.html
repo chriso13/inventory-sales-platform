@@ -1,0 +1,129 @@
+<section class="card">
+  <h2>{{ 'payments.title' | t }}</h2>
+
+  @if (loading() && !account()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (account(); as a) {
+    <div class="grid sums">
+      <div class="stat"><span class="label">{{ 'common.total' | t }}</span><span class="value sm">{{ a.total | money }}</span></div>
+      <div class="stat"><span class="label">{{ 'payments.received' | t }}</span><span class="value sm ok">{{ a.received | money }}</span></div>
+      @if (a.awaitingClearance > 0) { <div class="stat"><span class="label">{{ 'payments.clearance' | t }}</span><span class="value sm warn">{{ a.awaitingClearance | money }}</span></div> }
+      @if (a.pendingCard > 0) { <div class="stat"><span class="label">{{ 'payments.pendingCard' | t }}</span><span class="value sm warn">{{ a.pendingCard | money }}</span></div> }
+      <div class="stat"><span class="label">{{ 'payments.remaining' | t }}</span><span class="value sm" [class.bad]="a.remaining > 0">{{ a.remaining | money }}</span></div>
+    </div>
+
+    @if (lastChange(); as c) { <div class="alert alert-success change">{{ 'payments.changeDue' | t }}: <strong>{{ c | money }}</strong></div> }
+
+    @if (a.payments.length > 0) {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr><th>{{ 'payments.method' | t }}</th><th>{{ 'common.date' | t }}</th><th>{{ 'common.status' | t }}</th><th class="num">{{ 'payments.amount' | t }}</th><th></th></tr></thead>
+          <tbody>
+            @for (p of a.payments; track p.id) {
+              <tr>
+                <td [attr.data-label]="'payments.method' | t">
+                  <span class="strong">{{ 'method.' + p.method | t }}</span>
+                  @if (p.method === 'CHECK' && p.checkNumber) { <div class="muted small">#{{ p.checkNumber }}{{ p.checkBank ? ' · ' + p.checkBank : '' }}</div> }
+                  @if (p.cashTendered) { <div class="muted small">{{ 'payments.tendered' | t }}: {{ p.cashTendered | money }}</div> }
+                  @if (p.failureReason) { <div class="small err">{{ p.failureReason }}</div> }
+                </td>
+                <td [attr.data-label]="'common.date' | t" class="nowrap">{{ p.createdAt | dt }}</td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="p.status" /></td>
+                <td [attr.data-label]="'payments.amount' | t" class="num">{{ p.amount | money }}@if (p.refundedAmount > 0) { <div class="muted small">− {{ p.refundedAmount | money }}</div> }</td>
+                <td class="actions">
+                  @if (canProcess) {
+                    @if (p.status === 'AWAITING_CLEARANCE') {
+                      <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="clear(p)"><app-icon name="check" [size]="16" /> {{ 'payments.clear' | t }}</button>
+                      <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="openBounce(p)">{{ 'payments.bounce' | t }}</button>
+                    }
+                    @if (p.status === 'PENDING') {
+                      @if (p.clientSecret && p.publishableKey) { <button type="button" class="btn btn-sm btn-primary" (click)="dialog.set({ kind: 'stripe', payment: p })">{{ 'payments.payNow' | t }}</button> }
+                      <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="sync(p)"><app-icon name="refresh" [size]="16" /> {{ 'common.refresh' | t }}</button>
+                      <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="cancel(p)">{{ 'common.cancel' | t }}</button>
+                      @if (canSimulate && !p.publishableKey) {
+                        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="simulate(p, 'SUCCEEDED')" [attr.title]="'payments.simulateHelp' | t">✓ {{ 'payments.simulateOk' | t }}</button>
+                        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="simulate(p, 'FAILED')">✗ {{ 'payments.simulateFail' | t }}</button>
+                      }
+                    }
+                  }
+                  @if (canRefund && (p.status === 'SUCCEEDED' || p.status === 'PARTIALLY_REFUNDED') && refundable(p) > 0) {
+                    <button type="button" class="btn btn-sm" (click)="openRefund(p)">{{ 'payments.refund' | t }}</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="muted">{{ 'payments.none' | t }}</p>
+    }
+
+    @if (canPay()) {
+      <hr>
+      <h3>{{ 'payments.add' | t }}</h3>
+      <div class="methods" role="radiogroup">
+        @for (m of methodList(); track m) {
+          <button type="button" role="radio" [attr.aria-checked]="method() === m" [class.on]="method() === m" (click)="setMethod(m)">
+            <app-icon [name]="m === 'CASH' ? 'cash' : m === 'CHECK' ? 'receipt' : m === 'CUSTOMER_CREDIT' ? 'users' : 'card'" /> {{ 'method.' + m | t }}
+          </button>
+        }
+      </div>
+      @if (method() === 'CUSTOMER_CREDIT') {
+        @if (balance(); as b) {
+          <div class="grid sums">
+            <div class="stat"><span class="label">{{ 'credit.limit' | t }}</span><span class="value sm">{{ b.creditLimit | money }}</span></div>
+            <div class="stat"><span class="label">{{ 'credit.outstanding' | t }}</span><span class="value sm">{{ b.outstanding | money }}</span></div>
+            <div class="stat"><span class="label">{{ 'credit.available' | t }}</span><span class="value sm" [class.ok]="creditEnough()" [class.bad]="!creditEnough()">{{ b.available | money }}</span></div>
+          </div>
+          @if (!b.canPurchase) { <div class="alert alert-warning">{{ 'credit.pos.notActive' | t }}</div> }
+          @else if (!creditEnough()) { <div class="alert alert-warning">{{ 'credit.pos.insufficient' | t: { total: (a.total | money), available: (b.available | money) } }}</div> }
+          <p class="muted small">{{ 'credit.pos.help' | t }}</p>
+          @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+          <div class="form-actions"><button type="button" class="btn btn-primary btn-lg" [disabled]="busy() || !creditEnough()" (click)="chargeToCredit()">{{ 'credit.pos.charge' | t: { total: (a.total | money) } }}</button></div>
+        } @else if (noCreditAccount()) {
+          <p class="muted">{{ 'credit.pos.noAccount' | t }}</p>
+        }
+      } @else {
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <form [formGroup]="payForm" (ngSubmit)="pay()" novalidate>
+        <div class="form-grid">
+          <div class="field"><label for="pamt" class="req">{{ 'payments.amount' | t }}</label><input id="pamt" type="number" min="0.01" step="0.01" inputmode="decimal" formControlName="amount"></div>
+          @if (method() === 'CASH') {
+            <div class="field"><label for="ptd" class="req">{{ 'payments.tendered' | t }}</label><input id="ptd" type="number" min="0" step="0.01" inputmode="decimal" formControlName="cashTendered"></div>
+          }
+          @if (method() === 'CHECK') {
+            <div class="field"><label for="pcn">{{ 'payments.checkNumber' | t }}</label><input id="pcn" type="text" formControlName="checkNumber"></div>
+            <div class="field"><label for="pcb">{{ 'payments.checkBank' | t }}</label><input id="pcb" type="text" formControlName="checkBank"></div>
+            <div class="field"><label for="pcp">{{ 'payments.checkPayer' | t }}</label><input id="pcp" type="text" formControlName="checkPayer"></div>
+          }
+        </div>
+        @if (method() === 'CHECK') { <p class="muted small">{{ 'payments.checkHelp' | t }}</p> }
+        @if (isCard(method())) { <p class="muted small">{{ 'payments.cardHelp' | t }}</p> }
+        <div class="form-actions"><button type="submit" class="btn btn-primary btn-lg" [disabled]="busy()">{{ 'payments.record' | t }}</button></div>
+      </form>
+      }
+    }
+  }
+</section>
+
+@if (dialog(); as d) {
+  @if (d.kind === 'stripe' && d.payment.publishableKey && d.payment.clientSecret) {
+    <app-stripe-card [publishableKey]="d.payment.publishableKey" [clientSecret]="d.payment.clientSecret" (paid)="stripeDone()" (closed)="dialog.set(null)" />
+  } @else if (d.kind === 'bounce' || d.kind === 'refund') {
+    <app-modal [title]="(d.kind === 'bounce' ? 'payments.bounce' : 'payments.refund') | t" size="sm" (closed)="dialog.set(null)">
+      <form id="reasonForm" [formGroup]="reasonForm" (ngSubmit)="submitDialog()" novalidate>
+        @if (d.kind === 'refund') {
+          <div class="field"><label for="ramt" class="req">{{ 'payments.amount' | t }}</label>
+            <input id="ramt" type="number" min="0.01" [max]="refundable(d.payment)" step="0.01" inputmode="decimal" formControlName="amount">
+            <span class="hint">{{ 'payments.maxRefund' | t: { n: (refundable(d.payment) | money) } }}</span></div>
+        }
+        <div class="field"><label for="rrs" class="req">{{ 'common.reason' | t }}</label><input id="rrs" type="text" maxlength="300" formControlName="reason"></div>
+      </form>
+      <ng-container slot="footer">
+        <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+        <button type="submit" form="reasonForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.confirm' | t }}</button>
+      </ng-container>
+    </app-modal>
+  }
+}

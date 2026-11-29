@@ -1,0 +1,140 @@
+<app-page-header [title]="(id() ? 'products.edit' : 'products.add') | t" />
+@if (loading()) {
+  <div class="loading"><span class="spinner"></span></div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <div class="form-grid">
+      <div class="field full">
+        <label class="req">{{ 'products.type' | t }}</label>
+        <div class="type-choice" role="radiogroup" [attr.aria-label]="'products.type' | t">
+          <label class="type-opt" [class.on]="!isWholesale()">
+            <input type="radio" formControlName="productType" value="RETAIL">
+            <span class="strong">{{ 'products.type.RETAIL' | t }}</span>
+            <span class="muted small">{{ 'products.type.RETAILHint' | t }}</span>
+          </label>
+          <label class="type-opt" [class.on]="isWholesale()">
+            <input type="radio" formControlName="productType" value="WHOLESALE">
+            <span class="strong">{{ 'products.type.WHOLESALE' | t }}</span>
+            <span class="muted small">{{ 'products.type.WHOLESALEHint' | t }}</span>
+          </label>
+        </div>
+        @if (id()) { <span class="hint">{{ 'products.typeLocked' | t }}</span> }
+      </div>
+      <div class="field">
+        <label for="sku" class="req">{{ 'products.sku' | t }}</label>
+        <input id="sku" type="text" formControlName="sku" [class.invalid]="invalid('sku')" autocapitalize="characters">
+        @if (id()) { <span class="hint">{{ 'products.skuLocked' | t }}</span> }
+        @if (invalid('sku')) { <span class="error">{{ 'products.skuInvalid' | t }}</span> }
+      </div>
+      <div class="field">
+        <label for="barcode">{{ 'products.barcode' | t }}</label>
+        <input id="barcode" type="text" formControlName="barcode" inputmode="numeric" [class.invalid]="invalid('barcode')">
+        @if (invalid('barcode')) { <span class="error">{{ 'products.barcodeInvalid' | t }}</span> }
+      </div>
+      <div class="field full">
+        <label for="name" class="req">{{ 'common.name' | t }}</label>
+        <input id="name" type="text" formControlName="name" [class.invalid]="invalid('name')">
+      </div>
+      <div class="field">
+        <label for="category" class="req">{{ 'products.category' | t }}</label>
+        <select id="category" formControlName="categoryId" [class.invalid]="invalid('categoryId')">
+          <option value="" disabled>{{ 'common.select' | t }}</option>
+          @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+        </select>
+      </div>
+      <div class="field">
+        <label for="supplier">{{ 'products.supplier' | t }}</label>
+        <select id="supplier" formControlName="supplierId">
+          <option value="">{{ 'common.none' | t }}</option>
+          @for (s of suppliers(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+        </select>
+      </div>
+      @if (isWholesale()) {
+        <div class="field">
+          <label for="upc" class="req">{{ 'products.unitsPerCase' | t }}</label>
+          <input id="upc" type="number" min="2" step="1" inputmode="numeric" formControlName="unitsPerCase" [class.invalid]="invalid('unitsPerCase')">
+          @if (invalid('unitsPerCase')) { <span class="error">{{ 'products.unitsPerCaseInvalid' | t }}</span> }
+        </div>
+        <div class="field">
+          <label for="cprice" class="req">{{ 'products.casePrice' | t }}</label>
+          <input id="cprice" type="number" min="0" step="0.01" inputmode="decimal" formControlName="casePrice" [class.invalid]="invalid('casePrice')">
+          @if (invalid('casePrice')) { <span class="error">{{ 'products.priceInvalid' | t }}</span> }
+        </div>
+        <div class="field">
+          <label for="ccost" class="req">{{ 'products.caseCost' | t }}</label>
+          <input id="ccost" type="number" min="0" step="0.01" inputmode="decimal" formControlName="caseCost" [class.invalid]="invalid('caseCost')">
+          @if (invalid('caseCost')) { <span class="error">{{ 'products.priceInvalid' | t }}</span> }
+        </div>
+        <div class="field">
+          <label for="cost">{{ 'products.unitCostOptional' | t }}</label>
+          <input id="cost" type="number" min="0" step="0.01" inputmode="decimal" formControlName="purchasePrice" [class.invalid]="invalid('purchasePrice')"
+                 [attr.placeholder]="unitDefault('cost')">
+          <span class="hint">{{ 'products.unitDefaultHint' | t }}</span>
+        </div>
+        <div class="field">
+          <label for="price">{{ 'products.unitPriceOptional' | t }}</label>
+          <input id="price" type="number" min="0" step="0.01" inputmode="decimal" formControlName="sellingPrice" [class.invalid]="invalid('sellingPrice')"
+                 [attr.placeholder]="unitDefault('price')">
+          <span class="hint">{{ 'products.unitPriceHint' | t }}</span>
+        </div>
+      } @else {
+        <div class="field">
+          <label for="cost" class="req">{{ 'products.costPerUnit' | t }}</label>
+          <input id="cost" type="number" min="0" step="0.01" inputmode="decimal" formControlName="purchasePrice" [class.invalid]="invalid('purchasePrice')">
+          @if (invalid('purchasePrice')) { <span class="error">{{ 'products.priceInvalid' | t }}</span> }
+        </div>
+        <div class="field">
+          <label for="price" class="req">{{ 'products.pricePerUnit' | t }}</label>
+          <input id="price" type="number" min="0" step="0.01" inputmode="decimal" formControlName="sellingPrice" [class.invalid]="invalid('sellingPrice')">
+          @if (invalid('sellingPrice')) { <span class="error">{{ 'products.priceInvalid' | t }}</span> }
+        </div>
+      }
+      @if (!id() && canOpenStock) {
+        <div class="field">
+          <label for="opening">{{ (isWholesale() ? 'products.openingCases' : 'products.openingUnits') | t }}</label>
+          <input id="opening" type="number" min="0" step="1" inputmode="numeric" formControlName="openingStock" [class.invalid]="invalid('openingStock')">
+          @if (isWholesale() && openingUnits() > 0) {
+            <span class="hint">{{ 'products.openingRepresents' | t: { n: openingUnits() } }}</span>
+          }
+        </div>
+      }
+      <div class="field">
+        <label for="wprice">{{ 'products.wholesalePrice' | t }}</label>
+        <input id="wprice" type="number" min="0" step="0.01" inputmode="decimal" formControlName="wholesalePrice">
+      </div>
+      <div class="field full" formArrayName="tiers">
+        <label>{{ 'products.tiers' | t }}</label>
+        <p class="muted small">{{ 'products.tiersHint' | t }}</p>
+        @for (t of form.controls.tiers.controls; track $index; let i = $index) {
+          <div class="tier-row" [formGroupName]="i">
+            <input type="number" min="2" step="1" inputmode="numeric" formControlName="minQuantity" [attr.aria-label]="'products.tierQty' | t">
+            <span class="muted">+</span>
+            <input type="number" min="0" step="0.01" inputmode="decimal" formControlName="unitPrice" [attr.aria-label]="'products.tierPrice' | t">
+            <button type="button" class="btn btn-sm btn-ghost" (click)="removeTier(i)">{{ 'common.remove' | t }}</button>
+          </div>
+        }
+        <div><button type="button" class="btn btn-sm" (click)="addTier()">{{ 'products.addTier' | t }}</button></div>
+      </div>
+      <div class="field full">
+        <label for="image" class="req">{{ 'products.imageUrl' | t }}</label>
+        <div class="image-row">
+          <app-product-thumb class="image-preview" [url]="form.controls.imageUrl.valid ? form.controls.imageUrl.value : ''" [name]="form.controls.name.value" />
+          <div class="image-input">
+            <input id="image" type="text" inputmode="url" formControlName="imageUrl" placeholder="https://" [class.invalid]="invalid('imageUrl')">
+            <span class="hint">{{ 'products.imageHint' | t }}</span>
+            @if (invalid('imageUrl')) { <span class="error">{{ 'products.imageInvalid' | t }}</span> }
+          </div>
+        </div>
+      </div>
+      <div class="field full">
+        <label for="desc">{{ 'common.description' | t }}</label>
+        <textarea id="desc" formControlName="description"></textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <a class="btn" routerLink="/products">{{ 'common.cancel' | t }}</a>
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </div>
+  </form>
+}

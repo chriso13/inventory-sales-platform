@@ -1,0 +1,52 @@
+<div class="card-body">
+  <h3>{{ 'audit.settings.title' | t }}</h3>
+  <div class="form-grid">
+    <div class="field">
+      <label for="asm">{{ 'audit.settings.archiveAfter' | t }}</label>
+      <input id="asm" type="number" min="0" max="120" [value]="months()" (input)="setMonths($any($event.target).value)">
+      <small class="muted">{{ 'audit.settings.archiveHelp' | t }}</small>
+    </div>
+    <div class="field">
+      <label class="check"><input type="checkbox" [checked]="nightly()" (change)="nightly.set($any($event.target).checked)"> {{ 'audit.settings.nightly' | t }}</label>
+      <small class="muted">{{ 'audit.settings.nightlyHelp' | t }}</small>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="save()">{{ 'common.save' | t }}</button>
+  </div>
+  <p class="small muted">{{ 'audit.settings.noDelete' | t }}</p>
+
+  <h3>{{ 'audit.settings.archives' | t }}</h3>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.5rem 0">
+    <select (change)="setMonth($any($event.target).value)" [attr.aria-label]="'audit.settings.month' | t">
+      <option value="">{{ 'audit.settings.allDue' | t }}</option>
+      @for (m of monthChoices; track m) { <option [value]="m">{{ m }}</option> }
+    </select>
+    <button type="button" class="btn" [disabled]="busy()" (click)="archiveNow()">{{ 'audit.settings.archiveNow' | t }}</button>
+  </div>
+  <p class="small muted">{{ 'audit.settings.archiveNowHelp' | t }}</p>
+
+  @if (archives().length === 0) {
+    <p class="muted">{{ 'audit.settings.noArchives' | t }}</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="table responsive">
+        <thead><tr>
+          <th>{{ 'audit.settings.month' | t }}</th><th class="num">{{ 'audit.integrity.records' | t }}</th>
+          <th class="hide-tablet-down">SHA-256</th><th class="hide-tablet-down">{{ 'common.date' | t }}</th><th></th>
+        </tr></thead>
+        <tbody>
+          @for (a of archives(); track a.id) {
+            <tr>
+              <td [attr.data-label]="'audit.settings.month' | t" class="strong">{{ a.month }}</td>
+              <td [attr.data-label]="'audit.integrity.records' | t" class="num">{{ a.rowCount }}</td>
+              <td class="hide-tablet-down mono" [title]="a.sha256">{{ short(a.sha256) }}</td>
+              <td class="hide-tablet-down nowrap">{{ a.createdAt | dt }}</td>
+              <td class="actions"><button type="button" class="btn btn-sm" (click)="download(a)">{{ 'audit.reports.download' | t }} ({{ size(a.sizeBytes) }})</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

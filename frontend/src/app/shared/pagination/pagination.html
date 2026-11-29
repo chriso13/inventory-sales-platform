@@ -1,0 +1,10 @@
+@if (data().total > 0) {
+  <div class="pager">
+    <span class="muted small info">{{ 'common.showing' | t: { from: from(), to: to(), total: data().total } }}</span>
+    <div class="buttons">
+      <button type="button" class="btn btn-sm" [disabled]="!hasPrev()" (click)="pageChange.emit(data().page - 1)">‹ {{ 'common.previous' | t }}</button>
+      <span class="small nowrap">{{ data().page + 1 | num }} / {{ data().pages | num }}</span>
+      <button type="button" class="btn btn-sm" [disabled]="!hasNext()" (click)="pageChange.emit(data().page + 1)">{{ 'common.next' | t }} ›</button>
+    </div>
+  </div>
+}

@@ -1,0 +1,16 @@
+:host { display: block; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 16px; }
+.receipt { max-width: 380px; margin: 0 auto; padding: 22px 20px; font-family: var(--mono); font-size: 0.9rem; }
+header { text-align: center; }
+header h2 { font-family: var(--font); margin-bottom: 4px; }
+.meta, .totals { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+.meta dd, .totals dd { margin: 0; text-align: right; }
+.items { width: 100%; border-collapse: collapse; }
+.items .nm { padding-top: 6px; font-weight: 700; }
+.items .sub td { color: var(--text-muted); }
+.items .r { text-align: right; color: var(--text); }
+.totals .grand { font-size: 1.1rem; font-weight: 800; }
+.thanks { text-align: center; margin: 16px 0 0; }
+hr { border-top: 1px dashed var(--border); }
+
+.credit { text-align: center; border: 1px dashed currentColor; padding: 6px; margin: 8px 0; }

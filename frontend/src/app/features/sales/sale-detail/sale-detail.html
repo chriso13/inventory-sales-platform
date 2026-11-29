@@ -1,0 +1,80 @@
+@if (loading() && !sale()) {
+  <div class="loading"><span class="spinner"></span></div>
+} @else if (sale(); as s) {
+  <app-page-header [title]="s.saleNumber" [subtitle]="s.createdAt | dt">
+    <a class="btn" routerLink="/sales"><app-icon name="back" /> {{ 'nav.sales' | t }}</a>
+    @if (['PAID', 'COMPLETED'].includes(s.status)) { <a class="btn" [routerLink]="['receipt']"><app-icon name="print" /> {{ 'sales.receipt' | t }}</a> }
+    @if (canCancel(s)) { <button type="button" class="btn btn-danger" (click)="cancelOpen.set(true)">{{ 'sales.cancel' | t }}</button> }
+  </app-page-header>
+
+  @if (s.status === 'PENDING_STOCK') {
+    <div class="alert alert-info"><span class="spinner"></span> {{ 'sales.reserving' | t }}</div>
+  }
+  @if (s.onCredit) { <div class="alert alert-info">{{ 'sales.onCredit' | t }}@if (s.creditDueDate) { · {{ 'sales.creditDue' | t }}: {{ s.creditDueDate }} }</div> }
+  @if (s.failureReason) { <div class="alert alert-danger">{{ s.failureReason }}</div> }
+  @if (s.cancelReason) { <div class="alert alert-warning">{{ 'sales.cancelReason' | t }}: {{ s.cancelReason }}</div> }
+
+  <div class="two-col">
+    <div class="stack">
+      <section class="card card-flush">
+        <h2 class="pad">{{ 'sales.items' | t }}</h2>
+        <div class="table-wrap">
+          <table class="table responsive">
+            <thead><tr><th>{{ 'products.sku' | t }}</th><th>{{ 'inventory.product' | t }}</th><th class="num">{{ 'inventory.quantity' | t }}</th><th class="num">{{ 'sales.unitPrice' | t }}</th><th class="num">{{ 'common.total' | t }}</th></tr></thead>
+            <tbody>
+              @for (l of s.lines; track l.lineNo) {
+                <tr>
+                  <td [attr.data-label]="'products.sku' | t" class="mono">{{ l.sku }}</td>
+                  <td [attr.data-label]="'inventory.product' | t" class="strong">{{ l.productName }}@if (l.unit === 'CASE') { <div class="muted small">{{ 'sales.caseOf' | t: { n: l.unitsPerCase ?? 0 } }}</div> }@if (l.returnedQuantity > 0) { <div class="muted small">{{ 'sales.returned' | t: { n: l.returnedQuantity } }}</div> }</td>
+                  <td [attr.data-label]="'inventory.quantity' | t" class="num">{{ l.quantity }}</td>
+                  <td [attr.data-label]="'sales.unitPrice' | t" class="num">{{ l.unitPrice | money }}</td>
+                  <td [attr.data-label]="'common.total' | t" class="num strong">{{ l.lineTotal | money }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      @if (showPayments(s)) { <app-payment-panel [saleId]="s.id" [saleStatus]="s.status" [customerId]="s.customerId" (changed)="reload(true)" /> }
+      @if (auth.has('SALE_VIEW') && ['COMPLETED', 'PAID'].includes(s.status) || s.refundedAmount > 0) { <app-return-panel [sale]="s" (changed)="reload(true)" /> }
+    </div>
+
+    <aside class="stack">
+      <section class="card">
+        <h2>{{ 'sales.summary' | t }}</h2>
+        <dl class="kv">
+          <dt>{{ 'common.status' | t }}</dt><dd><app-status-badge [status]="s.status" /></dd>
+          <dt>{{ 'sales.customer' | t }}</dt><dd>{{ s.customerName || ('sales.walkIn' | t) }}</dd>
+          <dt>{{ 'sales.cashier' | t }}</dt><dd>{{ s.cashierName }}</dd>
+          <dt>{{ 'sales.completedAt' | t }}</dt><dd>{{ s.completedAt | dt }}</dd>
+          @if (s.notes) { <dt>{{ 'common.notes' | t }}</dt><dd>{{ s.notes }}</dd> }
+        </dl>
+        <hr>
+        <dl class="totals">
+          <dt>{{ 'sales.subtotal' | t }}</dt><dd>{{ s.subtotal | money }}</dd>
+          @if (s.discountAmount > 0) { <dt>{{ 'sales.discount' | t }}</dt><dd>− {{ s.discountAmount | money }}</dd> }
+          @if (s.taxAmount > 0) { <dt>{{ 'sales.tax' | t }}</dt><dd>{{ s.taxAmount | money }}</dd> }
+          <dt class="grand">{{ 'common.total' | t }}</dt><dd class="grand">{{ s.total | money }}</dd>
+          @if (s.refundedAmount > 0) { <dt>{{ 'sales.refunded' | t }}</dt><dd class="neg">− {{ s.refundedAmount | money }}</dd> }
+        </dl>
+      </section>
+    </aside>
+  </div>
+
+  @if (cancelOpen()) {
+    <app-modal [title]="'sales.cancel' | t" size="sm" (closed)="cancelOpen.set(false)">
+      <form id="cancelForm" [formGroup]="cancelForm" (ngSubmit)="cancel()" novalidate>
+        <p>{{ 'sales.cancelHelp' | t }}</p>
+        <div class="field"><label for="why" class="req">{{ 'common.reason' | t }}</label><input id="why" type="text" formControlName="reason" maxlength="300"></div>
+      </form>
+      <ng-container slot="footer">
+        <button type="button" class="btn" (click)="cancelOpen.set(false)">{{ 'common.back' | t }}</button>
+        <button type="submit" form="cancelForm" class="btn btn-danger" [disabled]="busy()">{{ 'sales.cancel' | t }}</button>
+      </ng-container>
+    </app-modal>
+  }
+} @else if (error()) {
+  <div class="alert alert-danger">{{ error() }}</div>
+  <a class="btn" routerLink="/sales">{{ 'common.back' | t }}</a>
+}

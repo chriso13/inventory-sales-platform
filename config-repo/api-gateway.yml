@@ -1,0 +1,66 @@
+server:
+  port: 8080
+
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: ${CORS_ORIGINS:http://localhost:4200}
+            allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+            allowedHeaders: "*"
+            allowCredentials: true
+      default-filters:
+        - name: RequestRateLimiter
+          args:
+            key-resolver: "#{@userOrIpKeyResolver}"
+            redis-rate-limiter.replenishRate: 20
+            redis-rate-limiter.burstCapacity: 40
+      routes:
+        - id: auth-service
+          uri: lb://AUTH-SERVICE
+          predicates: [ "Path=/api/v1/auth/**" ]
+        - id: user-service
+          uri: lb://USER-SERVICE
+          predicates: [ "Path=/api/v1/users/**,/api/v1/roles/**,/api/v1/permissions/**" ]
+        - id: product-service
+          uri: lb://PRODUCT-SERVICE
+          predicates: [ "Path=/api/v1/products/**,/api/v1/categories/**" ]
+        - id: inventory-service
+          uri: lb://INVENTORY-SERVICE
+          predicates: [ "Path=/api/v1/inventory/**" ]
+        - id: sales-service
+          uri: lb://SALES-SERVICE
+          predicates: [ "Path=/api/v1/sales/**" ]
+        - id: payment-service
+          uri: lb://PAYMENT-SERVICE
+          predicates: [ "Path=/api/v1/payments/**,/api/v1/registers/**" ]
+        - id: credit-service
+          uri: lb://CREDIT-SERVICE
+          predicates: [ "Path=/api/v1/credits/**" ]
+        - id: purchasing-service
+          uri: lb://PURCHASING-SERVICE
+          predicates: [ "Path=/api/v1/suppliers/**,/api/v1/purchase-orders/**,/api/v1/payables/**" ]
+        - id: branch-service
+          uri: lb://BRANCH-SERVICE
+          predicates: [ "Path=/api/v1/branches/**" ]
+        - id: audit-service
+          uri: lb://AUDIT-SERVICE
+          predicates: [ "Path=/api/v1/audit/**" ]
+        - id: customer-service
+          uri: lb://CUSTOMER-SERVICE
+          predicates: [ "Path=/api/v1/customers/**" ]
+        - id: reporting-service
+          uri: lb://REPORTING-SERVICE
+          predicates: [ "Path=/api/v1/reports/**" ]
+        - id: notification-service
+          uri: lb://NOTIFICATION-SERVICE
+          predicates: [ "Path=/api/v1/notifications/**" ]
+        - id: audit-service
+          uri: lb://AUDIT-SERVICE
+          predicates: [ "Path=/api/v1/audit/**" ]

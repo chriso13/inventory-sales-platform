@@ -1,0 +1,54 @@
+<app-page-header [title]="'customers.title' | t" [subtitle]="'customers.subtitle' | t">
+  <a *appCan="'CUSTOMER_MANAGE'" class="btn btn-primary" routerLink="new"><app-icon name="plus" /> {{ 'customers.add' | t }}</a>
+</app-page-header>
+
+<div class="toolbar">
+  <input class="search" type="search" [placeholder]="'customers.search' | t" (input)="onSearch($any($event.target).value)">
+  <div class="filters">
+    <select (change)="setActive($any($event.target).value)" [attr.aria-label]="'common.status' | t">
+      <option value="">{{ 'common.allStatuses' | t }}</option>
+      <option value="true">{{ 'status.ACTIVE' | t }}</option>
+      <option value="false">{{ 'status.INACTIVE' | t }}</option>
+    </select>
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty"><span class="icon">👥</span>{{ 'customers.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr>
+            <th>{{ 'customers.number' | t }}</th><th>{{ 'common.name' | t }}</th><th class="hide-tablet-down">{{ 'common.email' | t }}</th>
+            <th class="hide-tablet-down">{{ 'common.phone' | t }}</th><th class="num">{{ 'customers.orders' | t }}</th><th class="num">{{ 'customers.spent' | t }}</th>
+            <th class="hide-tablet-down">{{ 'customers.lastPurchase' | t }}</th><th>{{ 'common.status' | t }}</th><th></th>
+          </tr></thead>
+          <tbody>
+            @for (c of d.items; track c.id) {
+              <tr>
+                <td [attr.data-label]="'customers.number' | t" class="mono">{{ c.customerNumber }}</td>
+                <td [attr.data-label]="'common.name' | t"><span class="strong">{{ c.displayName }}</span> <span class="badge">{{ 'customers.type.' + c.type | t }}</span></td>
+                <td [attr.data-label]="'common.email' | t" class="hide-tablet-down">{{ c.email || '—' }}</td>
+                <td [attr.data-label]="'common.phone' | t" class="hide-tablet-down">{{ c.phone || '—' }}</td>
+                <td [attr.data-label]="'customers.orders' | t" class="num">{{ c.orderCount | num }}</td>
+                <td [attr.data-label]="'customers.spent' | t" class="num">{{ c.totalSpent | money }}</td>
+                <td [attr.data-label]="'customers.lastPurchase' | t" class="hide-tablet-down">{{ c.lastPurchaseAt | dt: 'date' }}</td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="c.active ? 'ACTIVE' : 'INACTIVE'" /></td>
+                <td class="actions">
+                  <a *appCan="'CREDIT_VIEW'" class="btn btn-sm" routerLink="/credit/accounts" [queryParams]="{ q: c.displayName }"><app-icon name="cash" [size]="16" /> {{ 'nav.credit' | t }}</a>
+                  <a *appCan="'CUSTOMER_MANAGE'" class="btn btn-sm" [routerLink]="[c.id, 'edit']"><app-icon name="edit" [size]="16" /> {{ 'common.edit' | t }}</a>
+                  <button *appCan="'CUSTOMER_MANAGE'" type="button" class="btn btn-sm" (click)="toggle(c)">{{ (c.active ? 'common.deactivate' : 'common.activate') | t }}</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>

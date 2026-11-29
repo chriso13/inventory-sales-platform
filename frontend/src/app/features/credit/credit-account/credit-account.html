@@ -1,0 +1,211 @@
+@if (loading() && !account()) {
+  <div class="loading"><span class="spinner"></span></div>
+} @else if (account(); as a) {
+  <app-page-header [title]="a.customerName" [subtitle]="a.accountNumber">
+    <a class="btn no-print" routerLink="/credit/accounts"><app-icon name="back" /> {{ 'credit.accounts' | t }}</a>
+    @if (canManage) {
+      <button type="button" class="btn no-print" [disabled]="a.status === 'CLOSED'" (click)="openLimit()"><app-icon name="edit" /> {{ 'credit.changeLimit' | t }}</button>
+      @if (a.status === 'ACTIVE') { <button type="button" class="btn no-print" (click)="openStatus('SUSPENDED')">{{ 'credit.suspend' | t }}</button> }
+      @if (a.status === 'SUSPENDED') { <button type="button" class="btn no-print" (click)="openStatus('ACTIVE')">{{ 'credit.reactivate' | t }}</button> }
+      @if (a.status !== 'CLOSED') { <button type="button" class="btn btn-danger no-print" (click)="openStatus('CLOSED')">{{ 'credit.close' | t }}</button> }
+    }
+  </app-page-header>
+
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (a.status === 'SUSPENDED') { <div class="alert alert-warning">{{ 'credit.suspendedNote' | t }}</div> }
+  @if (a.expired) { <div class="alert alert-warning">{{ 'credit.expiredNote' | t: { date: a.expiresOn ?? '' } }}</div> }
+
+  <div class="grid stats">
+    <div class="stat"><span class="label">{{ 'credit.limit' | t }}</span><span class="value sm">{{ a.creditLimit | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.outstanding' | t }}</span><span class="value sm" [class.warn]="a.outstanding > 0">{{ a.outstanding | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.available' | t }}</span><span class="value sm ok">{{ a.available | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.totalUsed' | t }}</span><span class="value sm">{{ a.totalCreditUsed | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.totalRepaid' | t }}</span><span class="value sm">{{ a.totalRepaid | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'common.status' | t }}</span><span class="value sm"><app-status-badge [status]="a.status" /></span>
+      <span class="muted small">{{ 'credit.approved' | t }}: {{ a.approvedAt | dt: 'date' }}@if (a.expiresOn) { · {{ 'credit.expires' | t }}: {{ a.expiresOn }} }</span></div>
+  </div>
+
+  @if (canRepay()) {
+    <section class="card no-print">
+      <h2>{{ 'credit.pay.title' | t }}</h2>
+      @if (lastRemaining() !== null) { <div class="alert alert-success">{{ 'credit.pay.remaining' | t }}: <strong>{{ lastRemaining() | money }}</strong></div> }
+      <div class="methods" role="radiogroup" [attr.aria-label]="'credit.pay.mode' | t">
+        <button type="button" role="radio" [attr.aria-checked]="mode() === 'full'" [class.on]="mode() === 'full'" (click)="setMode('full')">{{ 'credit.pay.full' | t }} ({{ a.outstanding | money }})</button>
+        <button type="button" role="radio" [attr.aria-checked]="mode() === 'partial'" [class.on]="mode() === 'partial'" (click)="setMode('partial')">{{ 'credit.pay.partial' | t }}</button>
+      </div>
+      <div class="methods" role="radiogroup" [attr.aria-label]="'payments.method' | t">
+        @for (m of methods; track m) {
+          <button type="button" role="radio" [attr.aria-checked]="method() === m" [class.on]="method() === m" (click)="setMethod(m)">
+            <app-icon [name]="m === 'CASH' ? 'cash' : m === 'CHECK' ? 'receipt' : 'card'" /> {{ 'method.' + m | t }}
+          </button>
+        }
+      </div>
+      <form [formGroup]="payForm" (ngSubmit)="repay()" novalidate>
+        <div class="form-grid">
+          @if (mode() === 'partial') {
+            <div class="field"><label for="ramt" class="req">{{ 'payments.amount' | t }}</label>
+              <input id="ramt" type="number" min="0.01" [max]="a.outstanding" step="0.01" inputmode="decimal" formControlName="amount">
+              <span class="hint">{{ 'credit.pay.max' | t: { n: (a.outstanding | money) } }}</span></div>
+          }
+          @if (method() === 'CHECK') {
+            <div class="field"><label for="rcn">{{ 'payments.checkNumber' | t }}</label><input id="rcn" type="text" formControlName="checkNumber"></div>
+            <div class="field"><label for="rcb">{{ 'payments.checkBank' | t }}</label><input id="rcb" type="text" formControlName="checkBank"></div>
+          }
+        </div>
+        @if (method() === 'CHECK') { <p class="muted small">{{ 'credit.pay.checkHelp' | t }}</p> }
+        @if (isCard(method())) { <p class="muted small">{{ 'credit.pay.cardHelp' | t }}</p> }
+        <div class="form-actions"><button type="submit" class="btn btn-primary btn-lg" [disabled]="busy()">{{ 'credit.pay.record' | t }}</button></div>
+      </form>
+    </section>
+  }
+
+  @if (canView) {
+    <section class="card card-flush">
+      <div class="tabs no-print" role="tablist">
+        @for (t of tabs; track t) {
+          <button type="button" role="tab" [attr.aria-selected]="tab() === t" [class.on]="tab() === t" (click)="setTab(t)">{{ 'credit.tab.' + t | t }}</button>
+        }
+      </div>
+
+      @switch (tab()) {
+        @case ('purchases') {
+          @if (purchases().length === 0) { <div class="empty">{{ 'credit.noPurchases' | t }}</div> } @else {
+            <div class="table-wrap"><table class="table responsive">
+              <thead><tr><th>{{ 'sales.number' | t }}</th><th>{{ 'common.date' | t }}</th><th>{{ 'credit.dueDate' | t }}</th><th>{{ 'credit.products' | t }}</th><th class="num">{{ 'payments.amount' | t }}</th><th class="num">{{ 'credit.owed' | t }}</th><th>{{ 'common.status' | t }}</th><th></th></tr></thead>
+              <tbody>
+                @for (p of purchases(); track p.id) {
+                  <tr>
+                    <td [attr.data-label]="'sales.number' | t" class="mono"><a [routerLink]="['/sales', p.saleId]">{{ p.saleNumber }}</a></td>
+                    <td [attr.data-label]="'common.date' | t" class="nowrap">{{ p.purchasedAt | dt }}</td>
+                    <td [attr.data-label]="'credit.dueDate' | t" class="nowrap" [class.bad]="p.overdue">{{ p.dueDate }}@if (p.overdue) { <span class="badge">{{ 'credit.overdue' | t }}</span> }</td>
+                    <td [attr.data-label]="'credit.products' | t" class="small">@for (l of p.lines; track $index) { <div>{{ l.quantity }} × {{ l.name }}</div> }</td>
+                    <td [attr.data-label]="'payments.amount' | t" class="num">{{ p.amount | money }}</td>
+                    <td [attr.data-label]="'credit.owed' | t" class="num strong">{{ p.remaining | money }}</td>
+                    <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="p.status" />@if (p.status === 'WRITTEN_OFF') { <div class="muted small">{{ 'ar.writtenOffAmount' | t }}: {{ p.writtenOff ?? 0 | money }}@if (p.writeOffReason) { · {{ p.writeOffReason }} }</div> }</td>
+                    <td class="actions">@if (canWriteOff && p.overdue) { <button type="button" class="btn btn-sm btn-danger" (click)="openWriteOff(p)">{{ 'ar.writeOff' | t }}</button> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table></div>
+          }
+        }
+        @case ('payments') {
+          @if (!payments() || payments()!.items.length === 0) { <div class="empty">{{ 'credit.noPayments' | t }}</div> } @else {
+            <div class="table-wrap"><table class="table responsive">
+              <thead><tr><th>{{ 'credit.reference' | t }}</th><th>{{ 'common.date' | t }}</th><th>{{ 'payments.method' | t }}</th><th>{{ 'common.status' | t }}</th><th class="num">{{ 'payments.amount' | t }}</th><th class="num">{{ 'credit.remainingAfter' | t }}</th><th></th></tr></thead>
+              <tbody>
+                @for (p of payments()!.items; track p.id) {
+                  <tr>
+                    <td [attr.data-label]="'credit.reference' | t" class="mono">{{ p.reference }}@if (p.fullPayment) { <span class="badge">{{ 'credit.pay.full' | t }}</span> }</td>
+                    <td [attr.data-label]="'common.date' | t" class="nowrap">{{ p.createdAt | dt }}</td>
+                    <td [attr.data-label]="'payments.method' | t">{{ 'method.' + p.method | t }}@if (p.checkNumber) { <div class="muted small">#{{ p.checkNumber }}{{ p.checkBank ? ' · ' + p.checkBank : '' }}</div> }@if (p.failureReason) { <div class="small err">{{ p.failureReason }}</div> }</td>
+                    <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="p.status" /></td>
+                    <td [attr.data-label]="'payments.amount' | t" class="num">{{ p.amount | money }}</td>
+                    <td [attr.data-label]="'credit.remainingAfter' | t" class="num">{{ p.remainingAfter === null ? '—' : (p.remainingAfter | money) }}</td>
+                    <td class="actions no-print">
+                      @if (p.status === 'PENDING' && canPay && p.method === 'CHECK') {
+                        <button type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="clear(p)"><app-icon name="check" [size]="16" /> {{ 'payments.clear' | t }}</button>
+                        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="openBounce(p)">{{ 'payments.bounce' | t }}</button>
+                      }
+                      @if (p.status === 'PENDING' && canManage && isCard(p.method)) {
+                        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="approveCard(p, true)">✓ {{ 'payments.simulateOk' | t }}</button>
+                        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="approveCard(p, false)">✗ {{ 'payments.simulateFail' | t }}</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table></div>
+            <div class="pager"><app-pagination [data]="payments()!" (pageChange)="paymentsTo($event)" /></div>
+          }
+        }
+        @case ('ledger') {
+          @if (!ledger() || ledger()!.items.length === 0) { <div class="empty">{{ 'credit.noLedger' | t }}</div> } @else {
+            <div class="table-wrap"><table class="table responsive">
+              <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'credit.type' | t }}</th><th>{{ 'credit.description' | t }}</th><th class="num">{{ 'payments.amount' | t }}</th><th class="num">{{ 'credit.outstanding' | t }}</th><th class="num">{{ 'credit.available' | t }}</th><th class="hide-tablet-down">{{ 'credit.by' | t }}</th></tr></thead>
+              <tbody>
+                @for (t of ledger()!.items; track t.id) {
+                  <tr>
+                    <td [attr.data-label]="'common.date' | t" class="nowrap">{{ t.createdAt | dt }}</td>
+                    <td [attr.data-label]="'credit.type' | t"><span class="badge">{{ 'credit.tx.' + t.type | t }}</span></td>
+                    <td [attr.data-label]="'credit.description' | t">{{ t.description }}@if (t.referenceNumber) { <div class="muted small mono">{{ t.referenceNumber }}</div> }</td>
+                    <td [attr.data-label]="'payments.amount' | t" class="num">{{ t.amount | money }}</td>
+                    <td [attr.data-label]="'credit.outstanding' | t" class="num">{{ t.outstandingAfter | money }}</td>
+                    <td [attr.data-label]="'credit.available' | t" class="num">{{ t.availableAfter | money }}</td>
+                    <td [attr.data-label]="'credit.by' | t" class="hide-tablet-down">{{ t.createdByName }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table></div>
+            <div class="pager"><app-pagination [data]="ledger()!" (pageChange)="ledgerTo($event)" /></div>
+          }
+        }
+        @case ('statement') {
+          <form class="range" [formGroup]="range" (ngSubmit)="loadStatement()">
+            <div class="field"><label for="sfrom">{{ 'common.from' | t }}</label><input id="sfrom" type="date" formControlName="from"></div>
+            <div class="field"><label for="sto">{{ 'common.to' | t }}</label><input id="sto" type="date" formControlName="to"></div>
+            <button type="submit" class="btn">{{ 'credit.statement.show' | t }}</button>
+            <button type="button" class="btn" (click)="downloadCsv()"><app-icon name="download" [size]="16" /> CSV</button>
+            <button type="button" class="btn" (click)="print()"><app-icon name="print" [size]="16" /> {{ 'sales.print' | t }}</button>
+          </form>
+          @if (statement(); as s) {
+            <div class="sum">
+              <div><span class="muted small">{{ 'credit.statement.opening' | t }}</span><div class="strong">{{ s.openingBalance | money }}</div></div>
+              <div><span class="muted small">{{ 'credit.statement.purchases' | t }}</span><div class="strong">+ {{ s.totalPurchases | money }}</div></div>
+              <div><span class="muted small">{{ 'credit.statement.repayments' | t }}</span><div class="strong">− {{ s.totalRepayments | money }}</div></div>
+              @if (s.totalWrittenOff) { <div><span class="muted small">{{ 'ar.writtenOffAmount' | t }}</span><div class="strong">− {{ s.totalWrittenOff | money }}</div></div> }
+              <div><span class="muted small">{{ 'credit.statement.closing' | t }}</span><div class="strong">{{ s.closingBalance | money }}</div></div>
+            </div>
+            @if (s.entries.length === 0) { <div class="empty">{{ 'credit.noLedger' | t }}</div> } @else {
+              <div class="table-wrap"><table class="table responsive">
+                <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'credit.type' | t }}</th><th>{{ 'credit.description' | t }}</th><th class="num">{{ 'payments.amount' | t }}</th><th class="num">{{ 'credit.outstanding' | t }}</th></tr></thead>
+                <tbody>
+                  @for (t of s.entries; track t.id) {
+                    <tr>
+                      <td [attr.data-label]="'common.date' | t" class="nowrap">{{ t.createdAt | dt }}</td>
+                      <td [attr.data-label]="'credit.type' | t">{{ 'credit.tx.' + t.type | t }}</td>
+                      <td [attr.data-label]="'credit.description' | t">{{ t.description }}</td>
+                      <td [attr.data-label]="'payments.amount' | t" class="num">{{ t.amount | money }}</td>
+                      <td [attr.data-label]="'credit.outstanding' | t" class="num">{{ t.outstandingAfter | money }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table></div>
+            }
+          }
+        }
+      }
+    </section>
+  }
+
+  @if (dialog(); as d) {
+    @if (d.kind === 'limit') {
+      <app-modal [title]="'credit.changeLimit' | t" size="sm" (closed)="dialog.set(null)">
+        <form id="dlgForm" [formGroup]="limitForm" (ngSubmit)="submitDialog()" novalidate>
+          <div class="field"><label for="dl" class="req">{{ 'credit.limit' | t }}</label><input id="dl" type="number" min="0" step="0.01" inputmode="decimal" formControlName="creditLimit">
+            <span class="hint">{{ 'credit.limitHint' | t: { n: (a.outstanding | money) } }}</span></div>
+          <div class="field"><label for="de">{{ 'credit.expires' | t }}</label><input id="de" type="date" formControlName="expiresOn"></div>
+          <div class="field"><label for="dr" class="req">{{ 'common.reason' | t }}</label><input id="dr" type="text" maxlength="300" formControlName="reason"></div>
+        </form>
+        <ng-container slot="footer">
+          <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+          <button type="submit" form="dlgForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+        </ng-container>
+      </app-modal>
+    } @else {
+      <app-modal [title]="(d.kind === 'bounce' ? 'payments.bounce' : d.kind === 'writeoff' ? 'ar.writeOff' : 'credit.status.' + d.status) | t" size="sm" (closed)="dialog.set(null)">
+        <form id="dlgForm" [formGroup]="reasonForm" (ngSubmit)="submitDialog()" novalidate>
+          <div class="field"><label for="drs" [class.req]="d.kind === 'bounce' || d.kind === 'writeoff'">{{ 'common.reason' | t }}</label><input id="drs" type="text" maxlength="300" formControlName="reason"></div>
+          @if (d.kind === 'writeoff') { <p class="muted small">{{ 'ar.writeOffHelp' | t: { n: (d.purchase.remaining | money) } }}</p> }
+          @if (d.kind === 'status' && d.status === 'CLOSED') { <p class="muted small">{{ 'credit.closeHelp' | t }}</p> }
+        </form>
+        <ng-container slot="footer">
+          <button type="button" class="btn" (click)="dialog.set(null)">{{ 'common.cancel' | t }}</button>
+          <button type="submit" form="dlgForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.confirm' | t }}</button>
+        </ng-container>
+      </app-modal>
+    }
+  }
+} @else if (error()) {
+  <div class="alert alert-danger" role="alert">{{ error() }}</div>
+}

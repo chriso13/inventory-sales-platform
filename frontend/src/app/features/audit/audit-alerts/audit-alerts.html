@@ -1,0 +1,48 @@
+<div class="toolbar">
+  <div class="filters">
+    <select (change)="setStatus($any($event.target).value)" [attr.aria-label]="'audit.alerts.status' | t">
+      <option value="OPEN" [selected]="status() === 'OPEN'">{{ 'audit.alerts.open' | t }}</option>
+      <option value="ACKNOWLEDGED" [selected]="status() === 'ACKNOWLEDGED'">{{ 'audit.alerts.acknowledged' | t }}</option>
+      <option value="" [selected]="status() === ''">{{ 'audit.alerts.all' | t }}</option>
+    </select>
+  </div>
+</div>
+
+@if (loading() && !data()) {
+  <div class="loading"><span class="spinner"></span></div>
+} @else if (data(); as d) {
+  @if (d.items.length === 0) {
+    <div class="empty"><span class="icon">✅</span>{{ 'audit.alerts.empty' | t }}</div>
+  } @else {
+    <div class="table-wrap">
+      <table class="table responsive">
+        <thead><tr>
+          <th>{{ 'common.date' | t }}</th><th>{{ 'audit.alerts.severity' | t }}</th><th>{{ 'audit.alerts.what' | t }}</th>
+          <th class="hide-tablet-down">{{ 'audit.actor' | t }}</th><th></th>
+        </tr></thead>
+        <tbody>
+          @for (a of d.items; track a.id) {
+            <tr>
+              <td [attr.data-label]="'common.date' | t" class="nowrap">{{ a.createdAt | dt }}</td>
+              <td [attr.data-label]="'audit.alerts.severity' | t"><span [class]="'badge ' + badge(a)">{{ 'audit.alerts.sev.' + a.severity | t }}</span></td>
+              <td [attr.data-label]="'audit.alerts.what' | t">
+                <div class="strong">{{ a.title }}</div>
+                @if (a.detail) { <div class="small muted">{{ a.detail }}</div> }
+                @if (a.status === 'ACKNOWLEDGED') {
+                  <div class="small muted">{{ 'audit.alerts.ackBy' | t }} {{ a.ackBy || '—' }} · {{ a.ackAt | dt }}</div>
+                }
+              </td>
+              <td [attr.data-label]="'audit.actor' | t" class="hide-tablet-down">{{ a.actorName || '—' }}</td>
+              <td class="actions">
+                @if (a.status === 'OPEN' && auth.has('AUDIT_ALERT_MANAGE')) {
+                  <button type="button" class="btn btn-sm" (click)="ack(a)">{{ 'audit.alerts.ack' | t }}</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+  }
+}

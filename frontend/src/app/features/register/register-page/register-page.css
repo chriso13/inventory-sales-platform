@@ -1,0 +1,2 @@
+/* A drawer that closed short (negative over / short) is shown in red. */
+.short { color: var(--danger); font-weight: 700; }

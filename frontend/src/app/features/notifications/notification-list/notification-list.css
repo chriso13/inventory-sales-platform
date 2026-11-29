@@ -1,0 +1,8 @@
+:host { display: block; }
+.cards { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 16px; }
+.tile { text-align: left; cursor: pointer; font: inherit; color: var(--text); border: 1px solid var(--border); }
+.tile.active { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.pager { padding: 0 16px 16px; }
+.subj { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.err { color: var(--danger); }
+.preview { width: 100%; height: min(60dvh, 520px); border: 1px solid var(--border); border-radius: 8px; background: #fff; margin-top: 12px; }

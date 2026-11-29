@@ -1,0 +1,29 @@
+<app-page-header [title]="'account.title' | t" />
+<div class="grid grid-wide">
+  <section class="card">
+    <h2>{{ 'account.details' | t }}</h2>
+    @if (me(); as u) {
+      <dl class="kv">
+        <dt>{{ 'users.username' | t }}</dt><dd>{{ u.username }}</dd>
+        <dt>{{ 'users.fullName' | t }}</dt><dd>{{ u.fullName }}</dd>
+        <dt>{{ 'common.email' | t }}</dt><dd>{{ u.email }}</dd>
+        <dt>{{ 'common.phone' | t }}</dt><dd>{{ u.phone || '—' }}</dd>
+        <dt>{{ 'users.roles' | t }}</dt><dd>{{ u.roles.join(', ') }}</dd>
+        <dt>{{ 'account.memberSince' | t }}</dt><dd>{{ u.createdAt | dt: 'date' }}</dd>
+      </dl>
+    } @else { <div class="loading"><span class="spinner"></span></div> }
+  </section>
+  <section class="card">
+    <h2>{{ 'account.permissions' | t }}</h2>
+    <div class="perms">
+      @for (p of auth.user()?.permissions ?? []; track p) { <span class="badge">{{ p }}</span> }
+    </div>
+  </section>
+</div>
+<section class="card pw">
+  <div class="spread">
+    <h2>{{ 'account.security' | t }}</h2>
+    <button type="button" class="btn" (click)="showPassword.set(!showPassword())">{{ 'account.changePassword' | t }}</button>
+  </div>
+  @if (showPassword()) { <app-change-password [embedded]="true" (cancelled)="showPassword.set(false)" /> }
+</section>

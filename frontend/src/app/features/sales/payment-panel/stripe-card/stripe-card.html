@@ -1,0 +1,9 @@
+<app-modal [title]="'payments.cardDetails' | t" (closed)="closed.emit()">
+  @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+  @if (!ready() && !error()) { <div class="loading"><span class="spinner"></span></div> }
+  <div #host class="host"></div>
+  <ng-container slot="footer">
+    <button type="button" class="btn" (click)="closed.emit()">{{ 'common.cancel' | t }}</button>
+    <button type="button" class="btn btn-primary" [disabled]="!ready() || busy()" (click)="pay()">{{ 'payments.payNow' | t }}</button>
+  </ng-container>
+</app-modal>

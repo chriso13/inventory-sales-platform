@@ -1,0 +1,6 @@
+:host { display: block; margin-bottom: 20px; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+h1 { margin: 0; font-size: clamp(1.3rem, 1rem + 1.2vw, 1.8rem); }
+p { margin: 4px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 479px) { .actions { width: 100%; } .actions > * { flex: 1 1 auto; } }

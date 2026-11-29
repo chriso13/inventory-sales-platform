@@ -1,0 +1,23 @@
+server:
+  port: 8091
+
+spring:
+  messages:
+    basename: messages,credit-messages
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/credit_db
+    username: ${DB_USER:isp}
+    password: ${DB_PASSWORD:isp_dev_password}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+credit:
+  timezone: ${CREDIT_TIMEZONE:America/New_York}      # "today" for due dates and reminders
+  reminders:
+    cron: "0 0 8 * * *"                              # every morning at 08:00
+  # mock = repayments by card wait for the Approve / Decline buttons (development and demos)
+  card-gateway: ${CREDIT_CARD_GATEWAY:mock}

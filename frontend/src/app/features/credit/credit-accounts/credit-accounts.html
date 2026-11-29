@@ -1,0 +1,77 @@
+<app-page-header [title]="'credit.accounts' | t" [subtitle]="'credit.accounts.subtitle' | t">
+  <a class="btn" routerLink="/credit"><app-icon name="dashboard" /> {{ 'credit.title' | t }}</a>
+  <button *appCan="'CREDIT_MANAGE'" type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" /> {{ 'credit.new' | t }}</button>
+</app-page-header>
+
+<div class="toolbar">
+  <input class="search" type="search" [value]="initialQuery" [placeholder]="'credit.search' | t" (input)="onSearch($any($event.target).value)">
+  <div class="filters">
+    <select (change)="setStatus($any($event.target).value)" [attr.aria-label]="'common.status' | t">
+      <option value="">{{ 'common.allStatuses' | t }}</option>
+      <option value="ACTIVE">{{ 'status.ACTIVE' | t }}</option>
+      <option value="SUSPENDED">{{ 'status.SUSPENDED' | t }}</option>
+      <option value="CLOSED">{{ 'status.CLOSED' | t }}</option>
+    </select>
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty"><span class="icon">💳</span>{{ 'credit.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr>
+            <th>{{ 'credit.account' | t }}</th><th>{{ 'credit.customer' | t }}</th><th class="num">{{ 'credit.limit' | t }}</th>
+            <th class="num">{{ 'credit.outstanding' | t }}</th><th class="num">{{ 'credit.available' | t }}</th><th>{{ 'common.status' | t }}</th><th></th>
+          </tr></thead>
+          <tbody>
+            @for (a of d.items; track a.id) {
+              <tr>
+                <td [attr.data-label]="'credit.account' | t" class="mono">{{ a.accountNumber }}</td>
+                <td [attr.data-label]="'credit.customer' | t" class="strong">{{ a.customerName }}</td>
+                <td [attr.data-label]="'credit.limit' | t" class="num">{{ a.creditLimit | money }}</td>
+                <td [attr.data-label]="'credit.outstanding' | t" class="num">{{ a.outstanding | money }}</td>
+                <td [attr.data-label]="'credit.available' | t" class="num">{{ a.available | money }}</td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="a.status" /></td>
+                <td class="actions"><a class="btn btn-sm" [routerLink]="[a.id]">{{ 'credit.open' | t }}</a></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>
+
+@if (creating()) {
+  <app-modal [title]="'credit.new' | t" (closed)="creating.set(false)">
+    <form id="createForm" [formGroup]="form" (ngSubmit)="create()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field">
+        <label for="cfind" class="req">{{ 'credit.customer' | t }}</label>
+        <input id="cfind" type="search" [placeholder]="'credit.findCustomer' | t" (input)="onFind($any($event.target).value)">
+        <div class="picks">
+          @for (o of options(); track o.customerId) {
+            <button type="button" [class.on]="chosen()?.customerId === o.customerId" (click)="chosen.set(o)">{{ o.displayName }} <span class="muted small">{{ o.customerNumber }}</span></button>
+          } @empty {
+            <span class="muted small">{{ 'credit.noCustomers' | t }}</span>
+          }
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label for="climit" class="req">{{ 'credit.limit' | t }}</label><input id="climit" type="number" min="0" step="0.01" inputmode="decimal" formControlName="creditLimit"></div>
+        <div class="field"><label for="cexp">{{ 'credit.expires' | t }}</label><input id="cexp" type="date" formControlName="expiresOn"><span class="hint">{{ 'credit.expiresHint' | t }}</span></div>
+      </div>
+      <div class="field"><label for="cnotes">{{ 'credit.notes' | t }}</label><input id="cnotes" type="text" maxlength="500" formControlName="notes"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="creating.set(false)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="createForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}

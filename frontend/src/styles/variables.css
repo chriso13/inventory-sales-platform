@@ -1,0 +1,77 @@
+/* Design tokens: colors, spacing, radius. Dark theme = data-theme="dark" on <html>. */
+:root {
+  --brand: #2f5bea;
+  --brand-strong: #1f43c2;
+  --brand-soft: #e8eefe;
+  --accent: #0e9f8e;
+
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #f8f9fc;
+  --border: #e2e6ee;
+  --text: #1c2333;
+  --text-muted: #647089;
+  --text-on-brand: #ffffff;
+
+  --success: #138a4b;
+  --success-soft: #e3f6ec;
+  --warning: #b86e00;
+  --warning-soft: #fff3dc;
+  --danger: #c93030;
+  --danger-soft: #fde8e8;
+  --info: #1d6fb8;
+  --info-soft: #e5f1fb;
+
+  --sidebar-bg: #172036;
+  --sidebar-text: #c6cee0;
+  --sidebar-active: #2a3a63;
+  --sidebar-width: 256px;
+  --topbar-height: 60px;
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow-sm: 0 1px 2px rgba(20, 30, 60, 0.06);
+  --shadow: 0 4px 14px rgba(20, 30, 60, 0.1);
+  --shadow-lg: 0 12px 36px rgba(20, 30, 60, 0.22);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --tap: 44px; /* smallest comfortable touch target */
+}
+
+:root[data-theme='dark'] {
+  --brand: #6b8cff;
+  --brand-strong: #8aa4ff;
+  --brand-soft: #1f2a4d;
+  --accent: #35c7b4;
+
+  --bg: #0f1424;
+  --surface: #182038;
+  --surface-2: #1d2642;
+  --border: #2b3556;
+  --text: #e8ecf7;
+  --text-muted: #9aa6c4;
+  --text-on-brand: #0f1424;
+
+  --success: #4cd18a;
+  --success-soft: #153a2a;
+  --warning: #f0b04a;
+  --warning-soft: #3b2e12;
+  --danger: #ff7a7a;
+  --danger-soft: #431f24;
+  --info: #6cb6f0;
+  --info-soft: #16324a;
+
+  --sidebar-bg: #0a0f1d;
+  --sidebar-active: #1d2848;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.6);
+}

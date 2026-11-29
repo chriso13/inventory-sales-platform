@@ -1,0 +1,59 @@
+<app-page-header [title]="'roles.title' | t" [subtitle]="'roles.subtitle' | t">
+  <button type="button" class="btn btn-primary" (click)="open('new')"><app-icon name="plus" /> {{ 'roles.add' | t }}</button>
+</app-page-header>
+
+@if (loading()) {
+  <div class="loading"><span class="spinner"></span></div>
+} @else {
+  <div class="grid grid-wide">
+    @for (r of roles(); track r.id) {
+      <section class="card role">
+        <div class="spread">
+          <h3>{{ r.name }}</h3>
+          @if (r.systemRole) { <span class="badge badge-info">{{ 'roles.system' | t }}</span> }
+        </div>
+        <p class="muted small">{{ r.description || '—' }}</p>
+        <div class="perms">
+          @for (p of r.permissions; track p) { <span class="badge">{{ p }}</span> }
+          @if (r.permissions.length === 0) { <span class="muted small">{{ 'roles.noPermissions' | t }}</span> }
+        </div>
+        <div class="cluster foot">
+          <button type="button" class="btn btn-sm" (click)="open(r)"><app-icon name="edit" [size]="16" /> {{ 'common.edit' | t }}</button>
+          @if (!r.systemRole) { <button type="button" class="btn btn-sm btn-ghost" (click)="toDelete.set(r)" [attr.aria-label]="'common.delete' | t"><app-icon name="trash" [size]="16" /></button> }
+        </div>
+      </section>
+    }
+  </div>
+}
+
+@if (editing()) {
+  <app-modal [title]="(editing() === 'new' ? 'roles.add' : 'roles.edit') | t" size="lg" (closed)="editing.set(null)">
+    <form id="roleForm" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="form-grid">
+        <div class="field"><label for="rname" class="req">{{ 'common.name' | t }}</label><input id="rname" type="text" formControlName="name" autocapitalize="characters"><span class="hint">{{ 'roles.nameHint' | t }}</span></div>
+        <div class="field"><label for="rdesc">{{ 'common.description' | t }}</label><input id="rdesc" type="text" formControlName="description"></div>
+      </div>
+    </form>
+    <h3>{{ 'roles.permissions' | t }}</h3>
+    <div class="groups">
+      @for (g of groups(); track g.module) {
+        <fieldset>
+          <legend><button type="button" class="btn btn-sm btn-ghost" (click)="toggleGroup(g.items)">{{ g.module }}</button></legend>
+          @for (p of g.items; track p.code) {
+            <label class="check" [attr.title]="p.description"><input type="checkbox" [checked]="selected().includes(p.code)" (change)="toggle(p.code)"> <span><span class="mono">{{ p.code }}</span><br><span class="muted small">{{ p.description }}</span></span></label>
+          }
+        </fieldset>
+      }
+    </div>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="roleForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (toDelete(); as r) {
+  <app-confirm-dialog [title]="'common.delete' | t" [message]="'roles.confirmDelete' | t: { name: r.name }" [danger]="true"
+                      [confirmLabel]="'common.delete' | t" [busy]="busy()" (confirmed)="remove()" (cancelled)="toDelete.set(null)" />
+}

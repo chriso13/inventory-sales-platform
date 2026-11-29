@@ -1,0 +1,66 @@
+# Shared by EVERY service (served by the Config Server)
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 5        # small pools: every service has its own, and PostgreSQL has a fixed connection limit
+      minimum-idle: 1
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Verification key (public). Only auth-service holds the private key.
+          public-key-location: ${JWT_PUBLIC_KEY:file:./keys/public.pem}
+  messages:
+    basename: messages
+    fallback-to-system-locale: false     # English is the default language
+  web:
+    locale: en                           # used when no Accept-Language header is sent
+
+# Shared secret for service-to-service /internal/** calls (dev default; override in every environment)
+internal:
+  api-key: ${INTERNAL_API_KEY:dev-internal-key-change-me}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    # Off by default for local dev (no Zipkin running => no "Failed to export spans" noise).
+    # Enable with TRACING_ENABLED=true once Zipkin is up (docker compose up -d zipkin).
+    enabled: ${TRACING_ENABLED:false}
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_URL:http://localhost:9411/api/v2/spans}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+
+app:
+  default-locale: en
+  supported-locales: en,fr

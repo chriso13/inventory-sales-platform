@@ -1,0 +1,7 @@
+/* Receipt printing: only the receipt is printed, in a narrow thermal-printer style */
+@media print {
+  body { background: #fff; color: #000; }
+  .no-print, .app-sidebar, .app-topbar, .toasts { display: none !important; }
+  .app-main { padding: 0 !important; margin: 0 !important; }
+  .receipt { box-shadow: none !important; border: 0 !important; max-width: 80mm; margin: 0 auto; }
+}

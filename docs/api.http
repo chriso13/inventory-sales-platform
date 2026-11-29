@@ -1,0 +1,215 @@
+### REST Client file (VS Code "REST Client" or IntelliJ HTTP Client). Run requests top to bottom.
+@host = http://localhost:8080
+@user = admin
+@password = ChangeMe#2026x
+
+### 1. Login (saves the token for the next requests)
+# @name login
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{ "username": "{{user}}", "password": "{{password}}" }
+
+###
+@token = {{login.response.body.accessToken}}
+@refresh = {{login.response.body.refreshToken}}
+
+### 2. Who am I
+GET {{host}}/api/v1/users/me
+Authorization: Bearer {{token}}
+
+### 3. Error in French
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+Accept-Language: fr
+
+{ "username": "{{user}}", "password": "wrong" }
+
+### 4. Refresh (rotates the refresh token: reusing the old one revokes the session)
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refresh}}" }
+
+### 5. Create a cashier
+POST {{host}}/api/v1/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "username": "marie", "email": "marie@example.com", "fullName": "Marie Joseph", "language": "fr",
+  "password": "Temp-Passw0rd-1", "roles": ["CASHIER"] }
+
+### 6. Roles and permissions
+GET {{host}}/api/v1/roles
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/permissions
+Authorization: Bearer {{token}}
+
+### 7. Lists
+GET {{host}}/api/v1/products?page=0&size=10
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/customers?page=0&size=10
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/sales?page=0&size=10
+Authorization: Bearer {{token}}
+
+### 8. Without a token -> 401
+GET {{host}}/api/v1/products
+
+
+### 9. Customer credit (Phase 12; sign out and in again to get the CREDIT_* permissions)
+GET {{host}}/api/v1/credits/dashboard
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/credits/customers?q=
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/v1/credits/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "customerId": "<customer id>", "creditLimit": 200.00, "expiresOn": null, "notes": "approved by manager" }
+
+###
+GET {{host}}/api/v1/credits/accounts/customer/<customer id>/balance
+Authorization: Bearer {{token}}
+
+###
+PUT {{host}}/api/v1/credits/accounts/<account id>/limit
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "creditLimit": 300.00, "expiresOn": null, "reason": "Good payment history" }
+
+###
+PUT {{host}}/api/v1/credits/accounts/<account id>/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "SUSPENDED", "reason": "Overdue" }
+
+### Charge a sale that is awaiting payment to the customer's credit
+POST {{host}}/api/v1/credits/purchases
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "saleId": "<sale id>" }
+
+### Installment (full = false) or full payment (full = true, amount ignored). method: CASH | CHECK | CREDIT_CARD
+POST {{host}}/api/v1/credits/payments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: pay-0001
+
+{ "accountId": "<account id>", "amount": 50.00, "full": false, "method": "CASH" }
+
+###
+POST {{host}}/api/v1/credits/payments/<payment id>/clear
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/credits/accounts/<account id>/transactions
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/credits/accounts/<account id>/statement?from=2026-01-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/credits/accounts/<account id>/statement.csv
+Authorization: Bearer {{token}}
+
+### Branches (Phase 13a)
+GET {{host}}/api/v1/branches/context
+Authorization: Bearer {{token}}
+
+###
+PUT {{host}}/api/v1/branches/business
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "My Business", "mode": "MIXED", "multiBranch": true, "defaultCurrency": "USD" }
+
+###
+POST {{host}}/api/v1/branches
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "code": "NORTH", "name": "North Branch", "address": "1 Main St", "phone": null, "currency": "HTG", "active": true }
+
+###
+POST {{host}}/api/v1/branches/exchange-rates
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "fromCurrency": "USD", "toCurrency": "HTG", "rate": 131.5, "effectiveDate": "2026-11-10" }
+
+###
+GET {{host}}/api/v1/branches/exchange-rates/convert?from=USD&to=HTG
+Authorization: Bearer {{token}}
+
+### Users and branches (Phase 13b)
+PUT {{host}}/api/v1/users/<user id>/branch
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "branchId": "<branch id>", "reason": "Covering for the north branch" }
+
+###
+GET {{host}}/api/v1/users/<user id>/assignments
+Authorization: Bearer {{token}}
+
+###
+# Head office only: work in a branch, or in All branches (allBranches true)
+POST {{host}}/api/v1/auth/switch-branch
+Content-Type: application/json
+
+{ "refreshToken": "<refresh token>", "branchId": "<branch id>", "allBranches": false }
+
+###
+# Phase 13c: products per branch. Branch staff act on their own branch only; head office on any.
+GET {{host}}/api/v1/products/catalog?q=cola
+Authorization: Bearer {{token}}
+
+###
+GET {{host}}/api/v1/products/<product id>/branches
+Authorization: Bearer {{token}}
+
+###
+# Make the product available in a branch, optional branch price (null = business price)
+PUT {{host}}/api/v1/products/<product id>/branches/<branch id>
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "priceOverride": 15.00 }
+
+###
+DELETE {{host}}/api/v1/products/<product id>/branches/<branch id>
+Authorization: Bearer {{token}}
+
+###
+# Phase 13c-2: transfers between branches
+POST {{host}}/api/v1/inventory/transfers
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "toBranchId": "<branch id>", "notes": "Weekly refill", "items": [ { "productId": "<product id>", "quantity": 4 } ] }
+
+###
+POST {{host}}/api/v1/inventory/transfers/<transfer id>/approve
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/v1/inventory/transfers/<transfer id>/receive
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "items": [ { "productId": "<product id>", "receivedQuantity": 3 } ] }

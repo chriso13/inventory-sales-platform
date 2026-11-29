@@ -1,0 +1,87 @@
+<div class="card-body">
+  <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem">
+    <label class="check">{{ 'audit.dash.period' | t }}
+      <select (change)="setDays($any($event.target).value)" [attr.aria-label]="'audit.dash.period' | t">
+        <option value="7" [selected]="days() === 7">{{ 'audit.dash.days' | t: { n: 7 } }}</option>
+        <option value="30" [selected]="days() === 30">{{ 'audit.dash.days' | t: { n: 30 } }}</option>
+        <option value="90" [selected]="days() === 90">{{ 'audit.dash.days' | t: { n: 90 } }}</option>
+      </select>
+    </label>
+  </div>
+
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin-bottom:1.25rem">
+      <div class="card" style="padding:.9rem"><div class="small muted">{{ 'audit.dash.total' | t }}</div><div style="font-size:1.6rem;font-weight:700">{{ d.total }}</div></div>
+      <div class="card" style="padding:.9rem"><div class="small muted">{{ 'audit.dash.failures' | t }}</div><div style="font-size:1.6rem;font-weight:700">{{ d.failures }}</div></div>
+      <div class="card" style="padding:.9rem"><div class="small muted">{{ 'audit.dash.denied' | t }}</div><div style="font-size:1.6rem;font-weight:700">{{ d.denied }}</div></div>
+      <div class="card" style="padding:.9rem"><div class="small muted">{{ 'audit.dash.people' | t }}</div><div style="font-size:1.6rem;font-weight:700">{{ d.actors }}</div></div>
+      <div class="card" style="padding:.9rem"><div class="small muted">{{ 'audit.dash.openAlerts' | t }}</div><div style="font-size:1.6rem;font-weight:700">{{ d.openAlerts }}</div></div>
+    </div>
+
+    <h3>{{ 'audit.dash.perDay' | t }}</h3>
+    @if (d.total === 0) {
+      <p class="muted">{{ 'audit.dash.none' | t }}</p>
+    } @else {
+      <div role="img" [attr.aria-label]="'audit.dash.perDay' | t"
+           style="display:flex;align-items:flex-end;gap:3px;height:130px;margin:.5rem 0 1.25rem;overflow-x:auto">
+        @for (day of d.byDay; track day.date) {
+          <div style="flex:1 0 14px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:14px"
+               [title]="day.date + ': ' + day.total + ' / ' + day.problems">
+            <div [style.height.%]="pct(day.problems, maxOf(dayTotals(d)))" style="background:var(--danger,#d64545);border-radius:2px 2px 0 0"></div>
+            <div [style.height.%]="pct(day.total - day.problems, maxOf(dayTotals(d)))" style="background:var(--primary,#2f5bea)"></div>
+          </div>
+        }
+      </div>
+      <p class="small muted">{{ shortDay(d.byDay[0].date) }} → {{ shortDay(d.byDay[d.byDay.length - 1].date) }}</p>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.25rem">
+        <div>
+          <h3>{{ 'audit.dash.byModule' | t }}</h3>
+          @for (m of d.byModule; track m.name) {
+            <div style="margin:.35rem 0">
+              <div style="display:flex;justify-content:space-between"><span>{{ m.name }}</span><span class="muted">{{ m.count }}</span></div>
+              <div style="background:var(--surface-2,#e9edf5);border-radius:3px;height:6px">
+                <div [style.width.%]="pct(m.count, d.byModule[0].count)" style="background:var(--primary,#2f5bea);height:6px;border-radius:3px"></div>
+              </div>
+            </div>
+          }
+        </div>
+        <div>
+          <h3>{{ 'audit.dash.topPeople' | t }}</h3>
+          @for (a of d.topActors; track a.name) {
+            <div style="margin:.35rem 0">
+              <div style="display:flex;justify-content:space-between"><span>{{ a.name }}</span><span class="muted">{{ a.count }}</span></div>
+              <div style="background:var(--surface-2,#e9edf5);border-radius:3px;height:6px">
+                <div [style.width.%]="pct(a.count, d.topActors[0].count)" style="background:var(--primary,#2f5bea);height:6px;border-radius:3px"></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <h3>{{ 'audit.dash.problems' | t }}</h3>
+    @if (d.recentProblems.length === 0) {
+      <p class="muted">{{ 'audit.dash.noProblems' | t }}</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'audit.module' | t }}</th><th>{{ 'audit.action' | t }}</th><th>{{ 'audit.summary' | t }}</th><th class="hide-tablet-down">{{ 'audit.actor' | t }}</th></tr></thead>
+          <tbody>
+            @for (r of d.recentProblems; track r.id) {
+              <tr>
+                <td [attr.data-label]="'common.date' | t" class="nowrap">{{ r.occurredAt | dt }}</td>
+                <td [attr.data-label]="'audit.module' | t">{{ r.module }}</td>
+                <td [attr.data-label]="'audit.action' | t"><span [class]="'badge ' + (r.outcome === 'FAILURE' ? 'badge-danger' : 'badge-warning')">{{ r.action }}</span></td>
+                <td [attr.data-label]="'audit.summary' | t">{{ r.summary || r.entityLabel || '—' }}</td>
+                <td [attr.data-label]="'audit.actor' | t" class="hide-tablet-down">{{ r.actorName || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>

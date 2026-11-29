@@ -1,0 +1,103 @@
+<div class="card-body">
+  <p class="muted">{{ 'audit.reports.help' | t }}</p>
+
+  <div style="margin:.75rem 0">
+    <button type="button" class="btn btn-primary" (click)="adding.set(!adding())">{{ 'audit.reports.add' | t }}</button>
+  </div>
+
+  @if (adding()) {
+    <div class="card" style="padding:1rem;margin-bottom:1rem">
+      <div class="form-grid">
+        <div class="field"><label for="arn" class="req">{{ 'audit.reports.name' | t }}</label><input id="arn" type="text" maxlength="120" (input)="edit('name', $any($event.target).value)"></div>
+        <div class="field"><label for="arf">{{ 'audit.reports.frequency' | t }}</label>
+          <select id="arf" (change)="edit('frequency', $any($event.target).value)">
+            @for (f of frequencies; track f) { <option [value]="f" [selected]="f === 'WEEKLY'">{{ 'audit.reports.freq.' + f | t }}</option> }
+          </select></div>
+        <div class="field"><label for="arm">{{ 'audit.reports.format' | t }}</label>
+          <select id="arm" (change)="edit('format', $any($event.target).value)">
+            @for (f of formats; track f) { <option [value]="f">{{ f }}</option> }
+          </select></div>
+        <div class="field"><label for="aro">{{ 'audit.module' | t }}</label>
+          <select id="aro" (change)="edit('module', $any($event.target).value)">
+            <option value="">{{ 'audit.allModules' | t }}</option>
+            @for (m of meta()?.modules ?? []; track m) { <option [value]="m">{{ m }}</option> }
+          </select></div>
+        <div class="field"><label for="arc">{{ 'audit.outcome' | t }}</label>
+          <select id="arc" (change)="edit('outcome', $any($event.target).value)">
+            <option value="">{{ 'audit.allOutcomes' | t }}</option>
+            @for (o of meta()?.outcomes ?? []; track o) { <option [value]="o">{{ 'audit.outcome.' + o | t }}</option> }
+          </select></div>
+        <div class="field"><label for="arq">{{ 'audit.reports.contains' | t }}</label><input id="arq" type="text" maxlength="120" (input)="edit('q', $any($event.target).value)"></div>
+      </div>
+      <p class="small muted">{{ 'audit.reports.scopeNote' | t }}</p>
+      <div class="form-actions">
+        <button type="button" class="btn" (click)="adding.set(false)">{{ 'common.cancel' | t }}</button>
+        <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="save()">{{ 'common.save' | t }}</button>
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (defs().length === 0) {
+    <div class="empty"><span class="icon">🗓️</span>{{ 'audit.reports.empty' | t }}</div>
+  } @else {
+    <div class="table-wrap">
+      <table class="table responsive">
+        <thead><tr>
+          <th>{{ 'audit.reports.name' | t }}</th><th>{{ 'audit.reports.frequency' | t }}</th><th>{{ 'audit.reports.format' | t }}</th>
+          <th class="hide-tablet-down">{{ 'audit.reports.lastRun' | t }}</th><th></th>
+        </tr></thead>
+        <tbody>
+          @for (d of defs(); track d.id) {
+            <tr>
+              <td [attr.data-label]="'audit.reports.name' | t">
+                <div class="strong">{{ d.name }}</div>
+                <div class="small muted">{{ d.module || ('audit.allModules' | t) }}@if (d.outcome) { · {{ d.outcome }} }@if (d.q) { · “{{ d.q }}” }</div>
+                @if (!d.active) { <span class="badge badge-warning">{{ 'audit.reports.paused' | t }}</span> }
+              </td>
+              <td [attr.data-label]="'audit.reports.frequency' | t">{{ 'audit.reports.freq.' + d.frequency | t }}</td>
+              <td [attr.data-label]="'audit.reports.format' | t">{{ d.format }}</td>
+              <td [attr.data-label]="'audit.reports.lastRun' | t" class="hide-tablet-down nowrap">{{ d.lastRunAt ? (d.lastRunAt | dt) : '—' }}</td>
+              <td class="actions">
+                <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="runNow(d)">{{ 'audit.reports.runNow' | t }}</button>
+                <button type="button" class="btn btn-sm" (click)="showRuns(d)">{{ 'audit.reports.files' | t }}</button>
+                <button type="button" class="btn btn-sm" (click)="toggle(d)">{{ (d.active ? 'audit.reports.pause' : 'audit.reports.resume') | t }}</button>
+                <button type="button" class="btn btn-sm btn-danger" (click)="remove(d)">{{ 'common.delete' | t }}</button>
+              </td>
+            </tr>
+            @if (openId() === d.id) {
+              <tr>
+                <td colspan="5">
+                  @if (runs().length === 0) {
+                    <p class="muted">{{ 'audit.reports.noFiles' | t }}</p>
+                  } @else {
+                    <table class="table">
+                      <thead><tr><th>{{ 'common.date' | t }}</th><th>{{ 'audit.reports.period' | t }}</th><th class="num">{{ 'audit.reports.rows' | t }}</th><th></th></tr></thead>
+                      <tbody>
+                        @for (r of runs(); track r.id) {
+                          <tr>
+                            <td class="nowrap">{{ r.runAt | dt }} <span class="small muted">{{ r.kind === 'MANUAL' ? ('audit.reports.manual' | t) : ('audit.reports.auto' | t) }}</span></td>
+                            <td class="small nowrap">{{ r.periodFrom | dt }} → {{ r.periodTo | dt }}</td>
+                            <td class="num">{{ r.status === 'OK' ? r.rowCount : '—' }}@if (r.truncated) { <span class="badge badge-warning">{{ 'audit.reports.cut' | t }}</span> }</td>
+                            <td class="actions">
+                              @if (r.status === 'OK') {
+                                <button type="button" class="btn btn-sm" (click)="download(r)">{{ 'audit.reports.download' | t }} ({{ size(r.sizeBytes) }})</button>
+                              } @else {
+                                <span class="badge badge-danger">{{ 'audit.reports.failed' | t }}</span>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  }
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

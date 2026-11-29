@@ -1,0 +1,11 @@
+<div class="backdrop no-print" (click)="closed.emit()">
+  <div class="dialog" [class.sm]="size() === 'sm'" [class.lg]="size() === 'lg'" role="dialog" aria-modal="true"
+       [attr.aria-label]="title()" (click)="$event.stopPropagation()">
+    <header class="head">
+      <h2>{{ title() }}</h2>
+      <button type="button" class="btn btn-ghost btn-icon" (click)="closed.emit()" aria-label="Close"><app-icon name="close" /></button>
+    </header>
+    <div class="body"><ng-content /></div>
+    <footer class="foot"><ng-content select="[slot=footer]" /></footer>
+  </div>
+</div>

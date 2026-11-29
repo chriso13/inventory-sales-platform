@@ -1,0 +1,210 @@
+<app-page-header [title]="'ap.title' | t" [subtitle]="'ap.subtitle' | t">
+  @if (auth.branchId()) {
+    <button *appCan="'AP_CREATE'" type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" /> {{ 'ap.new' | t }}</button>
+  }
+</app-page-header>
+
+<div class="card card-flush">
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'bills'" [class.on]="tab() === 'bills'" (click)="setTab('bills')">{{ 'ap.tab.bills' | t }}</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'aging'" [class.on]="tab() === 'aging'" (click)="setTab('aging')">{{ 'ap.tab.aging' | t }}</button>
+  </div>
+
+  @if (loading() && !data() && !aging()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (tab() === 'bills') {
+    <div class="toolbar">
+      <div class="filters">
+        <input type="search" [placeholder]="'ap.search' | t" (input)="search($any($event.target).value)" [attr.aria-label]="'ap.search' | t">
+        <select (change)="setStatus($any($event.target).value)" [attr.aria-label]="'common.status' | t">
+          <option value="">{{ 'common.allStatuses' | t }}</option>
+          @for (s of statuses; track s) { <option [value]="s">{{ 'ap.status.' + s | t }}</option> }
+        </select>
+        <label class="check"><input type="checkbox" (change)="setOverdue($any($event.target).checked)"> {{ 'ap.overdueOnly' | t }}</label>
+      </div>
+    </div>
+    @if (data(); as d) {
+      @if (d.items.length === 0) {
+        <div class="empty"><span class="icon">🧾</span>{{ 'ap.empty' | t }}</div>
+      } @else {
+        <div class="table-wrap">
+          <table class="table responsive">
+            <thead><tr>
+              <th>{{ 'ap.number' | t }}</th><th>{{ 'ap.supplier' | t }}</th>
+              @if (!auth.branchId()) { <th>{{ 'common.branch' | t }}</th> }
+              <th class="hide-tablet-down">{{ 'ap.invoiceNo' | t }}</th><th>{{ 'ap.due' | t }}</th>
+              <th class="num">{{ 'ap.total' | t }}</th><th class="num">{{ 'ap.outstanding' | t }}</th><th>{{ 'common.status' | t }}</th><th></th>
+            </tr></thead>
+            <tbody>
+              @for (b of d.items; track b.id) {
+                <tr>
+                  <td [attr.data-label]="'ap.number' | t" class="mono">{{ b.number }}</td>
+                  <td [attr.data-label]="'ap.supplier' | t" class="strong">{{ b.supplierName }}</td>
+                  @if (!auth.branchId()) { <td [attr.data-label]="'common.branch' | t">{{ branchName(b.branchId) }}</td> }
+                  <td [attr.data-label]="'ap.invoiceNo' | t" class="hide-tablet-down">{{ b.supplierInvoiceNo }}</td>
+                  <td [attr.data-label]="'ap.due' | t" class="nowrap">{{ b.dueDate }}@if (b.overdue) { <div class="small" style="color:var(--danger, #b42318)">{{ 'ap.daysLate' | t: { n: b.daysOverdue } }}</div> }</td>
+                  <td [attr.data-label]="'ap.total' | t" class="num nowrap">{{ money(b.total, b.currency) }}</td>
+                  <td [attr.data-label]="'ap.outstanding' | t" class="num nowrap">{{ money(b.outstanding, b.currency) }}</td>
+                  <td [attr.data-label]="'common.status' | t"><span [class]="'badge ' + badge(b)">{{ 'ap.status.' + b.status | t }}</span></td>
+                  <td class="actions"><button type="button" class="btn btn-sm" (click)="open(b)">{{ 'common.details' | t }}</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+      }
+    }
+  } @else if (aging(); as a) {
+    @if (a.totals.length === 0) {
+      <div class="empty"><span class="icon">✅</span>{{ 'ap.agingEmpty' | t }}</div>
+    } @else {
+      <p class="muted small" style="padding:0 16px">{{ 'ap.agingHint' | t: { date: a.asOf } }}</p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr>
+            <th>{{ 'ap.supplier' | t }}</th><th>{{ 'ap.currency' | t }}</th>
+            <th class="num">{{ 'ap.bucket.notDue' | t }}</th><th class="num">{{ 'ap.bucket.d30' | t }}</th><th class="num">{{ 'ap.bucket.d60' | t }}</th>
+            <th class="num">{{ 'ap.bucket.d90' | t }}</th><th class="num">{{ 'ap.bucket.over90' | t }}</th><th class="num">{{ 'ap.total' | t }}</th>
+          </tr></thead>
+          <tbody>
+            @for (r of a.suppliers; track r.currency + r.supplierId) {
+              <tr>
+                <td class="strong">{{ r.supplierName }} <span class="muted small">({{ r.bills }})</span></td><td>{{ r.currency }}</td>
+                <td class="num">{{ money(r.notDue, '') }}</td><td class="num">{{ money(r.days1to30, '') }}</td><td class="num">{{ money(r.days31to60, '') }}</td>
+                <td class="num">{{ money(r.days61to90, '') }}</td><td class="num">{{ money(r.over90, '') }}</td><td class="num strong">{{ money(r.total, '') }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            @for (r of a.totals; track r.currency) {
+              <tr>
+                <th>{{ 'ap.totalIn' | t }}</th><th>{{ r.currency }}</th>
+                <th class="num">{{ money(r.notDue, '') }}</th><th class="num">{{ money(r.days1to30, '') }}</th><th class="num">{{ money(r.days31to60, '') }}</th>
+                <th class="num">{{ money(r.days61to90, '') }}</th><th class="num">{{ money(r.over90, '') }}</th><th class="num">{{ money(r.total, '') }}</th>
+              </tr>
+            }
+          </tfoot>
+        </table>
+      </div>
+    }
+  }
+</div>
+
+@if (detail(); as d) {
+  <app-modal [title]="d.summary.number" size="lg" (closed)="detail.set(null)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <dl class="kv">
+      <dt>{{ 'ap.supplier' | t }}</dt><dd>{{ d.summary.supplierName }}</dd>
+      <dt>{{ 'common.branch' | t }}</dt><dd>{{ branchName(d.summary.branchId) }}</dd>
+      <dt>{{ 'ap.invoiceNo' | t }}</dt><dd>{{ d.summary.supplierInvoiceNo }}@if (d.summary.poNumber) { <span class="muted"> · {{ d.summary.poNumber }}</span> }</dd>
+      <dt>{{ 'common.status' | t }}</dt><dd><span [class]="'badge ' + badge(d.summary)">{{ 'ap.status.' + d.summary.status | t }}</span></dd>
+      <dt>{{ 'ap.invoiceDate' | t }}</dt><dd>{{ d.summary.invoiceDate }}</dd>
+      <dt>{{ 'ap.due' | t }}</dt><dd>{{ d.summary.dueDate }}@if (d.summary.overdue) { <span class="muted"> · {{ 'ap.daysLate' | t: { n: d.summary.daysOverdue } }}</span> }</dd>
+      <dt>{{ 'ap.subtotal' | t }}</dt><dd>{{ money(d.subtotal, d.summary.currency) }}</dd>
+      <dt>{{ 'ap.tax' | t }}</dt><dd>{{ money(d.tax, d.summary.currency) }}</dd>
+      <dt>{{ 'ap.total' | t }}</dt><dd class="strong">{{ money(d.summary.total, d.summary.currency) }}</dd>
+      <dt>{{ 'ap.paidSoFar' | t }}</dt><dd>{{ money(d.summary.amountPaid, d.summary.currency) }}</dd>
+      <dt>{{ 'ap.outstanding' | t }}</dt><dd class="strong">{{ money(d.summary.outstanding, d.summary.currency) }}</dd>
+      @if (d.receivedValue !== null) { <dt>{{ 'ap.receivedValue' | t }}</dt><dd>{{ money(d.receivedValue, d.summary.currency) }}</dd> }
+      @if (d.notes) { <dt>{{ 'common.notes' | t }}</dt><dd>{{ d.notes }}</dd> }
+      @if (d.voidReason) { <dt>{{ 'common.reason' | t }}</dt><dd>{{ d.voidReason }}</dd> }
+    </dl>
+    <h4>{{ 'ap.payments' | t }}</h4>
+    @if (d.payments.length === 0) {
+      <p class="muted">{{ 'ap.noPayments' | t }}</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>{{ 'ap.number' | t }}</th><th>{{ 'common.date' | t }}</th><th>{{ 'ap.method' | t }}</th><th class="num">{{ 'ap.amount' | t }}</th><th></th></tr></thead>
+          <tbody>
+            @for (p of d.payments; track p.id) {
+              <tr [style.opacity]="p.voided ? 0.55 : 1">
+                <td class="mono">{{ p.number }}</td>
+                <td>{{ p.paidOn }}@if (p.reference) { <div class="muted small">{{ p.reference }}</div> }</td>
+                <td>{{ 'ap.method.' + p.method | t }}</td>
+                <td class="num" [style.text-decoration]="p.voided ? 'line-through' : 'none'">{{ money(p.amount, d.summary.currency) }}</td>
+                <td class="actions">
+                  @if (p.voided) { <span class="muted small">{{ 'ap.voided' | t }}: {{ p.voidReason }}</span> }
+                  @else if (d.summary.branchId === auth.branchId() && d.summary.status !== 'VOID') {
+                    <button *appCan="'AP_PAY'" type="button" class="btn btn-sm" (click)="openVoid('payment', p.id)">{{ 'ap.voidPayment' | t }}</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    <ng-container slot="footer">
+      @if (canVoidBill(d)) { <button *appCan="'AP_CREATE'" type="button" class="btn btn-danger" (click)="openVoid('bill', d.summary.id)">{{ 'ap.voidBill' | t }}</button> }
+      @if (canPayBill(d.summary)) { <button *appCan="'AP_PAY'" type="button" class="btn btn-primary" (click)="openPay(d)">{{ 'ap.pay' | t }}</button> }
+      <button type="button" class="btn" (click)="detail.set(null)">{{ 'common.close' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (creating()) {
+  <app-modal [title]="'ap.new' | t" (closed)="creating.set(false)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <form [formGroup]="billForm" (ngSubmit)="saveBill()" id="billForm">
+      <div class="field"><label for="bpo">{{ 'ap.order' | t }}</label>
+        <select id="bpo" formControlName="purchaseOrderId" (change)="pickOrder($any($event.target).value)">
+          <option value="">{{ 'ap.noOrder' | t }}</option>
+          @for (o of billable(); track o.id) { <option [value]="o.id">{{ o.number }} · {{ o.supplierName }} ({{ money(o.receivedValue - o.billedSubtotal, o.currency) }})</option> }
+        </select>
+      </div>
+      @if (!billForm.controls.purchaseOrderId.value) {
+        <div class="field"><label for="bsup">{{ 'ap.supplier' | t }}</label>
+          <select id="bsup" formControlName="supplierId">
+            <option value="">—</option>
+            @for (s of suppliers(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
+          </select>
+        </div>
+        <div class="field"><label for="bcur">{{ 'ap.currency' | t }}</label><input id="bcur" type="text" maxlength="3" formControlName="currency" placeholder="USD"></div>
+      }
+      <div class="field"><label for="binv">{{ 'ap.invoiceNo' | t }}</label><input id="binv" type="text" formControlName="supplierInvoiceNo" maxlength="60"></div>
+      <div class="field"><label for="bdate">{{ 'ap.invoiceDate' | t }}</label><input id="bdate" type="date" formControlName="invoiceDate"></div>
+      <div class="field"><label for="bdue">{{ 'ap.due' | t }}</label><input id="bdue" type="date" formControlName="dueDate"><span class="hint">{{ 'ap.dueHint' | t }}</span></div>
+      <div class="field"><label for="bsub">{{ 'ap.subtotal' | t }}</label><input id="bsub" type="number" min="0" step="0.01" inputmode="decimal" formControlName="subtotal"></div>
+      <div class="field"><label for="btax">{{ 'ap.tax' | t }}</label><input id="btax" type="number" min="0" step="0.01" inputmode="decimal" formControlName="tax"></div>
+      <div class="field"><label for="bnotes">{{ 'common.notes' | t }}</label><input id="bnotes" type="text" formControlName="notes" maxlength="500"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="creating.set(false)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="billForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (paying(); as d) {
+  <app-modal [title]="'ap.pay' | t" (closed)="paying.set(null)">
+    <p class="muted"><span class="mono">{{ d.summary.number }}</span> · {{ d.summary.supplierName }}<br>{{ 'ap.outstanding' | t }}: {{ money(d.summary.outstanding, d.summary.currency) }}</p>
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <form [formGroup]="payForm" (ngSubmit)="submitPay()" id="payForm">
+      <div class="field"><label for="pamt">{{ 'ap.amount' | t }} ({{ d.summary.currency }})</label><input id="pamt" type="number" min="0.01" step="0.01" inputmode="decimal" formControlName="amount"></div>
+      <div class="field"><label for="pmeth">{{ 'ap.method' | t }}</label>
+        <select id="pmeth" formControlName="method">@for (m of methods; track m) { <option [value]="m">{{ 'ap.method.' + m | t }}</option> }</select>
+      </div>
+      <div class="field"><label for="pdate">{{ 'common.date' | t }}</label><input id="pdate" type="date" formControlName="paidOn"></div>
+      <div class="field"><label for="pref">{{ 'ap.reference' | t }}</label><input id="pref" type="text" maxlength="80" formControlName="reference"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="paying.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="payForm" class="btn btn-primary" [disabled]="busy()">{{ 'ap.confirmPay' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (voiding(); as t) {
+  <app-modal [title]="(t.kind === 'bill' ? 'ap.voidBill' : 'ap.voidPayment') | t" (closed)="voiding.set(null)">
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    <form [formGroup]="voidForm" (ngSubmit)="submitVoid()" id="voidForm">
+      <div class="field"><label for="vr">{{ 'common.reason' | t }}</label><input id="vr" type="text" maxlength="300" formControlName="reason"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="voiding.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="voidForm" class="btn btn-danger" [disabled]="busy()">{{ 'common.confirm' | t }}</button>
+    </ng-container>
+  </app-modal>
+}

@@ -1,0 +1,56 @@
+<app-page-header [title]="'credit.title' | t" [subtitle]="'credit.subtitle' | t">
+  <a class="btn" routerLink="accounts"><app-icon name="users" /> {{ 'credit.accounts' | t }}</a>
+  <a class="btn" routerLink="receivables"><app-icon name="chart" /> {{ 'ar.title' | t }}</a>
+  <a *appCan="'CREDIT_MANAGE'" class="btn" routerLink="settings"><app-icon name="key" /> {{ 'credit.settings' | t }}</a>
+</app-page-header>
+
+@if (loading() && !data()) {
+  <div class="loading"><span class="spinner"></span></div>
+} @else if (data(); as d) {
+  <div class="grid stats">
+    <div class="stat"><span class="label">{{ 'credit.dash.approved' | t }}</span><span class="value">{{ d.totalApprovedCredit | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.dash.used' | t }}</span><span class="value">{{ d.totalCreditUsed | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.dash.outstanding' | t }}</span><span class="value" [class.warn]="d.totalOutstanding > 0">{{ d.totalOutstanding | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.dash.available' | t }}</span><span class="value ok">{{ d.totalAvailable | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.dash.received' | t }}</span><span class="value">{{ d.totalPaymentsReceived | money }}</span></div>
+    <div class="stat"><span class="label">{{ 'credit.dash.overdue' | t }}</span><span class="value" [class.bad]="d.overdueAmount > 0">{{ d.overdueAmount | money }}</span><span class="muted small">{{ 'credit.dash.overdueAccounts' | t: { n: d.overdueAccounts } }}</span></div>
+  </div>
+
+  <section class="card card-flush">
+    <div class="tabs" role="tablist">
+      @for (t of tabs; track t) {
+        <button type="button" role="tab" [attr.aria-selected]="tab() === t" [class.on]="tab() === t" (click)="tab.set(t)">
+          {{ 'credit.dash.tab.' + t | t }} ({{ count(t) | num }})
+        </button>
+      }
+    </div>
+    @if (rows().length === 0) {
+      <div class="empty"><span class="icon">💳</span>{{ 'credit.dash.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr>
+            <th>{{ 'credit.customer' | t }}</th><th class="num">{{ 'credit.limit' | t }}</th><th class="num">{{ 'credit.outstanding' | t }}</th>
+            <th class="num">{{ 'credit.available' | t }}</th><th class="hide-tablet-down">{{ 'credit.utilization' | t }}</th><th>{{ 'common.status' | t }}</th><th></th>
+          </tr></thead>
+          <tbody>
+            @for (r of rows(); track r.accountId) {
+              <tr>
+                <td [attr.data-label]="'credit.customer' | t" class="strong">{{ r.customerName }}</td>
+                <td [attr.data-label]="'credit.limit' | t" class="num">{{ r.creditLimit | money }}</td>
+                <td [attr.data-label]="'credit.outstanding' | t" class="num">{{ r.outstanding | money }}</td>
+                <td [attr.data-label]="'credit.available' | t" class="num">{{ r.available | money }}</td>
+                <td [attr.data-label]="'credit.utilization' | t" class="hide-tablet-down">
+                  <div class="bar" role="img" [attr.aria-label]="r.utilizationPercent + '%'"><span [class.hot]="r.utilizationPercent >= 80" [class.full]="r.utilizationPercent >= 100" [style.width.%]="r.utilizationPercent > 100 ? 100 : r.utilizationPercent"></span></div>
+                  <span class="muted small">{{ r.utilizationPercent }}%</span>
+                </td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="r.status" /></td>
+                <td class="actions"><a class="btn btn-sm" [routerLink]="['accounts', r.accountId]">{{ 'credit.open' | t }}</a></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

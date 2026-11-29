@@ -1,0 +1,85 @@
+<app-page-header [title]="'reports.headers' | t" [subtitle]="'headers.subtitle' | t">
+  <a class="btn" routerLink="/reports"><app-icon name="back" /> {{ 'nav.reports' | t }}</a>
+  <button type="button" class="btn btn-primary" (click)="open('new')"><app-icon name="plus" /> {{ 'headers.add' | t }}</button>
+</app-page-header>
+
+<div class="alert alert-info">{{ 'headers.info' | t }}</div>
+
+<div class="card card-flush">
+  @if (loading()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (items().length === 0) {
+    <div class="empty"><span class="icon">🏷️</span>{{ 'headers.empty' | t }}</div>
+  } @else {
+    <div class="table-wrap">
+      <table class="table responsive">
+        <thead><tr><th>{{ 'common.name' | t }}</th><th>{{ 'headers.company' | t }}</th><th>{{ 'headers.color' | t }}</th><th></th></tr></thead>
+        <tbody>
+          @for (h of items(); track h.id) {
+            <tr>
+              <td [attr.data-label]="'common.name' | t" class="strong">
+                {{ h.name }}
+                @if (h.isDefault) { <span class="badge badge-success">{{ 'headers.default' | t }}</span> }
+              </td>
+              <td [attr.data-label]="'headers.company' | t">{{ h.companyName }}</td>
+              <td [attr.data-label]="'headers.color' | t"><span class="swatch" [style.background]="h.accentColor"></span> {{ h.accentColor }}</td>
+              <td class="actions">
+                <button type="button" class="btn btn-sm" (click)="open(h)"><app-icon name="edit" [size]="16" /> {{ 'common.edit' | t }}</button>
+                <button type="button" class="btn btn-sm btn-ghost" (click)="toDelete.set(h)" [attr.aria-label]="'common.delete' | t"><app-icon name="trash" [size]="16" /></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (editing()) {
+  <app-modal [title]="(editing() === 'new' ? 'headers.add' : 'headers.edit') | t" size="lg" (closed)="editing.set(null)">
+    <form id="hdrForm" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field"><label for="hn" class="req">{{ 'headers.name' | t }}</label>
+        <input id="hn" type="text" formControlName="name" maxlength="120"><span class="hint">{{ 'headers.nameHelp' | t }}</span></div>
+      <div class="field"><label for="hc" class="req">{{ 'headers.company' | t }}</label><input id="hc" type="text" formControlName="companyName" maxlength="150"></div>
+      <div class="field"><label for="ht">{{ 'headers.tagline' | t }}</label><input id="ht" type="text" formControlName="tagline" maxlength="200"></div>
+      <div class="field"><label for="ha">{{ 'headers.address' | t }}</label><input id="ha" type="text" formControlName="address" maxlength="300"></div>
+      <div class="field"><label for="hk">{{ 'headers.contact' | t }}</label>
+        <input id="hk" type="text" formControlName="contact" maxlength="200"><span class="hint">{{ 'headers.contactHelp' | t }}</span></div>
+      <div class="field"><label for="hf">{{ 'headers.footer' | t }}</label>
+        <input id="hf" type="text" formControlName="footerText" maxlength="300"><span class="hint">{{ 'headers.footerHelp' | t }}</span></div>
+      <div class="row">
+        <div class="field"><label for="hl">{{ 'headers.color' | t }}</label>
+          <div class="color"><input id="hl" type="color" formControlName="accentColor"><code>{{ draft().accentColor }}</code></div></div>
+        <label class="check"><input type="checkbox" formControlName="isDefault"> {{ 'headers.makeDefault' | t }}</label>
+      </div>
+    </form>
+
+    <p class="preview-title">{{ 'headers.preview' | t }}</p>
+    <div class="paper" aria-hidden="true">
+      <div class="band" [style.background]="draft().accentColor" [style.color]="textOn(draft().accentColor)">
+        <div class="company">{{ draft().companyName || ('headers.companyExample' | t) }}</div>
+        @if (draft().tagline) { <div class="tagline">{{ draft().tagline }}</div> }
+        @if (draft().address) { <div class="small">{{ draft().address }}</div> }
+        @if (draft().contact) { <div class="small">{{ draft().contact }}</div> }
+      </div>
+      <div class="bars">
+        <span [style.background]="draft().accentColor" style="height: 38%"></span>
+        <span [style.background]="draft().accentColor" style="height: 70%"></span>
+        <span [style.background]="draft().accentColor" style="height: 52%"></span>
+        <span [style.background]="draft().accentColor" style="height: 90%"></span>
+        <span [style.background]="draft().accentColor" style="height: 60%"></span>
+      </div>
+      <div class="foot"><span>{{ draft().footerText }}</span><span>{{ 'headers.page' | t }} 1</span></div>
+    </div>
+
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="hdrForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+@if (toDelete(); as h) {
+  <app-confirm-dialog [title]="'common.delete' | t" [message]="'headers.confirmDelete' | t: { name: h.name }" [danger]="true"
+                      [confirmLabel]="'common.delete' | t" [busy]="busy()" (confirmed)="remove()" (cancelled)="toDelete.set(null)" />
+}

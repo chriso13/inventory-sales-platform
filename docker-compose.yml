@@ -1,0 +1,295 @@
+name: isp
+
+x-service-env: &service-env
+  CONFIG_SERVER_URL: http://config-server:8888
+  EUREKA_URL: http://discovery-server:8761/eureka
+  ZIPKIN_URL: http://zipkin:9411/api/v2/spans
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  KAFKA_BOOTSTRAP: kafka:19092
+  REDIS_HOST: redis
+  JWT_PUBLIC_KEY: file:/keys/public.pem
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev-internal-key-change-me}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:-isp_dev_password}
+  # local only: keeps every JVM small so 20 containers fit in Docker's memory (prod has its own limits)
+  JAVA_TOOL_OPTIONS: ${LOCAL_JAVA_OPTS:--Xmx320m -XX:MaxMetaspaceSize=192m -XX:+UseSerialGC -Xss512k}
+
+services:
+  postgres:
+    image: postgres:16
+    command: ["postgres", "-c", "max_connections=300"]    # 12 services x several connections each (default 100 is not enough)
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-isp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-isp_dev_password}
+    ports: ["${POSTGRES_PORT:-5433}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U isp"]
+      interval: 10s
+      retries: 5
+
+  kafka:
+    image: apache/kafka:3.8.0          # KRaft mode, no ZooKeeper
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:19092,CONTROLLER://:9093,HOST://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+
+  kafka-init:
+    image: apache/kafka:3.8.0
+    depends_on: [kafka]
+    entrypoint: ["/bin/bash","-c"]
+    command:
+      - |
+        sleep 15
+        for t in sales.events payment.events credit.events branch.events purchasing.events inventory.events product.events customer.events report.events notification.events user.events audit.events; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic $$t --partitions 3 --replication-factor 1
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic $$t.DLT --partitions 1 --replication-factor 1
+        done
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    ports: ["8090:8080"]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+    depends_on: [kafka]
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports: ["9411:9411"]
+
+  discovery-server:
+    build: ./infrastructure/discovery-server
+    ports: ["8761:8761"]
+    environment:
+      EUREKA_HOST: discovery-server
+
+  config-server:
+    build: ./infrastructure/config-server
+    ports: ["8888:8888"]
+    environment:
+      CONFIG_REPO_PATH: file:/config-repo
+    volumes:
+      - ./config-repo:/config-repo:ro
+
+  api-gateway:
+    build: ./infrastructure/api-gateway
+    ports: ["8080:8080"]
+    environment: *service-env
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on: [config-server, discovery-server, redis]
+
+  auth-service:
+    build: ./services/auth-service
+    ports: ["8081:8081"]
+    environment:
+      <<: *service-env
+      JWT_PRIVATE_KEY: file:/keys/private.pem
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-ChangeMe#2026x}
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+      - ./keys/private.pem:/keys/private.pem:ro      # only auth-service may sign tokens
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  user-service:
+    build: ./services/user-service
+    ports: ["8082:8082"]
+    environment: *service-env
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  product-service:
+    build: ./services/product-service
+    ports: ["8083:8083"]
+    environment: *service-env
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  inventory-service:
+    build: ./services/inventory-service
+    ports: ["8084:8084"]
+    environment: *service-env
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  customer-service:
+    build: ./services/customer-service
+    ports: ["8085:8085"]
+    environment: *service-env
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  sales-service:
+    build: ./services/sales-service
+    ports: ["8086:8086"]
+    environment: *service-env
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  payment-service:
+    build: ./services/payment-service
+    ports: ["8087:8087"]
+    environment:
+      <<: *service-env
+      CARD_GATEWAY: ${CARD_GATEWAY:-mock}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  credit-service:
+    build: ./services/credit-service
+    ports: ["8091:8091"]
+    environment:
+      <<: *service-env
+      CREDIT_CARD_GATEWAY: ${CREDIT_CARD_GATEWAY:-mock}
+      CREDIT_TIMEZONE: ${REPORT_TIMEZONE:-America/New_York}
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  branch-service:
+    build: ./services/branch-service
+    ports: ["8092:8092"]
+    environment:
+      <<: *service-env
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  audit-service:
+    build: ./services/audit-service
+    ports: ["8094:8094"]
+    environment:
+      <<: *service-env
+      AUDIT_CHECKPOINT_DIR: /data/checkpoints
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+      - auditcheckpoints:/data/checkpoints
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  purchasing-service:
+    build: ./services/purchasing-service
+    ports: ["8093:8093"]
+    environment:
+      <<: *service-env
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  reporting-service:
+    build: ./services/reporting-service
+    ports: ["8088:8088"]
+    environment:
+      <<: *service-env
+      REPORT_TIMEZONE: ${REPORT_TIMEZONE:-America/New_York}
+      REPORT_LANGUAGE: ${REPORT_LANGUAGE:-en}
+      REPORT_SCHEDULE_HOUR: ${REPORT_SCHEDULE_HOUR:-6}
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+
+  mailpit:
+    image: axllent/mailpit:v1.20           # development mail server: catches every email, no real delivery
+    ports:
+      - "8025:8025"                         # web inbox: http://localhost:8025
+      - "1025:1025"                         # SMTP
+
+  notification-service:
+    build: ./services/notification-service
+    ports: ["8089:8089"]
+    environment:
+      <<: *service-env
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_AUTH: ${MAIL_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@inventory-sales.local}
+      NOTIFICATION_TIMEZONE: ${REPORT_TIMEZONE:-America/New_York}
+    volumes:
+      - ./keys/public.pem:/keys/public.pem:ro
+    depends_on:
+      config-server: { condition: service_started }
+      discovery-server: { condition: service_started }
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_started }
+      mailpit: { condition: service_started }
+
+volumes:
+  pgdata:
+  auditcheckpoints:

@@ -1,0 +1,97 @@
+<app-page-header [title]="'reports.title' | t" [subtitle]="'reports.subtitle' | t">
+  @if (auth.has('REPORT_MANAGE_RECIPIENTS')) { <a class="btn" routerLink="recipients"><app-icon name="mail" /> {{ 'reports.recipients' | t }}</a> }
+  @if (auth.has('REPORT_GENERATE')) { <a class="btn" routerLink="headers"><app-icon name="tag" /> {{ 'reports.headers' | t }}</a> }
+  @if (auth.has('REPORT_GENERATE')) { <button type="button" class="btn btn-primary" (click)="openGenerate()"><app-icon name="plus" /> {{ 'reports.generate' | t }}</button> }
+</app-page-header>
+
+<div class="toolbar">
+  <div class="filters">
+    <select (change)="setType($any($event.target).value)" [attr.aria-label]="'common.type' | t">
+      <option value="">{{ 'common.allTypes' | t }}</option>
+      @for (t of types; track t) { <option [value]="t">{{ 'reportType.' + t | t }}</option> }
+    </select>
+  </div>
+</div>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty"><span class="icon">📊</span>{{ 'reports.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead><tr>
+            <th>{{ 'common.type' | t }}</th><th class="hide-tablet-down">{{ 'reports.scope' | t }}</th><th>{{ 'reports.period' | t }}</th><th class="hide-tablet-down">{{ 'reports.origin' | t }}</th>
+            <th>{{ 'common.status' | t }}</th><th class="hide-tablet-down">{{ 'reports.generatedAt' | t }}</th><th></th>
+          </tr></thead>
+          <tbody>
+            @for (r of d.items; track r.id) {
+              <tr>
+                <td [attr.data-label]="'common.type' | t" class="strong">{{ 'reportType.' + r.type | t }}</td>
+                <td [attr.data-label]="'reports.scope' | t" class="hide-tablet-down">{{ r.branchName ?? ('nav.allBranches' | t) }} <span class="muted small">{{ r.currency }}</span></td>
+                <td [attr.data-label]="'reports.period' | t" class="nowrap">{{ r.periodStart | dt: 'date' }} → {{ r.periodEnd | dt: 'date' }}</td>
+                <td [attr.data-label]="'reports.origin' | t" class="hide-tablet-down">{{ 'origin.' + r.origin | t }}</td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="r.status" />@if (r.error) { <div class="small err">{{ r.error }}</div> }</td>
+                <td [attr.data-label]="'reports.generatedAt' | t" class="hide-tablet-down">{{ r.generatedAt | dt }}</td>
+                <td class="actions">
+                  @if (r.status === 'READY') {
+                    <button type="button" class="btn btn-sm" (click)="detail.set(r)">{{ 'common.details' | t }}</button>
+                    @if (auth.has('REPORT_DOWNLOAD')) {
+                      @for (f of r.files; track f.format) {
+                        <button type="button" class="btn btn-sm" (click)="download(r, f)"><app-icon name="download" [size]="16" /> {{ f.format.toUpperCase() }}</button>
+                      }
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>
+
+@if (generateOpen()) {
+  <app-modal [title]="'reports.generate' | t" size="sm" (closed)="generateOpen.set(false)">
+    <form id="genForm" [formGroup]="form" (ngSubmit)="generate()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <p class="hint">{{ (auth.branchId() ? 'reports.scopeBranch' : 'reports.scopeAll') | t }}</p>
+      <div class="field"><label for="gt">{{ 'common.type' | t }}</label>
+        <select id="gt" formControlName="type">@for (t of types; track t) { <option [value]="t">{{ 'reportType.' + t | t }}</option> }</select></div>
+      @if (form.controls.type.value === 'CUSTOM') {
+        <div class="field"><label for="gs" class="req">{{ 'common.from' | t }}</label><input id="gs" type="date" formControlName="startDate"></div>
+        <div class="field"><label for="ge" class="req">{{ 'common.to' | t }}</label><input id="ge" type="date" formControlName="endDate"></div>
+      } @else {
+        <div class="field"><label for="gr">{{ 'reports.reference' | t }}</label><input id="gr" type="date" formControlName="referenceDate"><span class="hint">{{ 'reports.referenceHelp' | t }}</span></div>
+      }
+      <div class="field"><label for="gh">{{ 'reports.header' | t }}</label>
+        <select id="gh" formControlName="headerId">
+          <option value="">{{ defaultHeaderName() ? ('reports.headerDefault' | t: { name: defaultHeaderName() ?? '' }) : ('reports.headerNone' | t) }}</option>
+          @for (h of headers(); track h.id) { <option [value]="h.id">{{ h.name }}</option> }
+        </select>
+        <span class="hint">{{ 'reports.headerHelp' | t }}</span></div>
+      <div class="field"><label for="gl">{{ 'common.language' | t }}</label>
+        <select id="gl" formControlName="language"><option value="en">English</option><option value="fr">Français</option></select></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="generateOpen.set(false)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="genForm" class="btn btn-primary" [disabled]="busy()">{{ 'reports.generate' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (detail(); as r) {
+  <app-modal [title]="r.title" (closed)="detail.set(null)">
+    <dl class="kv">
+      <dt>{{ 'reports.period' | t }}</dt><dd>{{ r.periodStart | dt: 'date' }} → {{ r.periodEnd | dt: 'date' }}</dd>
+      <dt>{{ 'reports.scope' | t }}</dt><dd>{{ r.branchName ?? ('nav.allBranches' | t) }} ({{ r.currency }})</dd>
+      @if (r.headerName) { <dt>{{ 'reports.header' | t }}</dt><dd>{{ r.headerName }}</dd> }
+      @for (s of summary(r); track s.key) { <dt>{{ s.key }}</dt><dd>{{ s.value }}</dd> }
+      @for (f of r.files; track f.format) { <dt>{{ f.format.toUpperCase() }}</dt><dd>{{ f.filename }} · {{ size(f.sizeBytes) }}</dd> }
+    </dl>
+  </app-modal>
+}

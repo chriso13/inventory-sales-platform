@@ -1,0 +1,57 @@
+<app-page-header [title]="'products.categories' | t" [subtitle]="'categories.subtitle' | t">
+  <a class="btn" routerLink="/products"><app-icon name="back" /> {{ 'nav.products' | t }}</a>
+  <button *appCan="'CATEGORY_MANAGE'" type="button" class="btn btn-primary" (click)="open('new')"><app-icon name="plus" /> {{ 'categories.add' | t }}</button>
+</app-page-header>
+
+<div class="card card-flush">
+  @if (loading()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (rows().length === 0) {
+    <div class="empty"><span class="icon">🏷️</span>{{ 'categories.empty' | t }}</div>
+  } @else {
+    <div class="table-wrap">
+      <table class="table responsive">
+        <thead><tr><th>{{ 'common.name' | t }}</th><th class="hide-phone">{{ 'common.description' | t }}</th><th>{{ 'common.status' | t }}</th><th></th></tr></thead>
+        <tbody>
+          @for (r of rows(); track r.cat.id) {
+            <tr>
+              <td [attr.data-label]="'common.name' | t"><span class="indent" [style.padding-left.px]="r.depth * 20">
+                @if (r.depth > 0) { <span class="muted">↳ </span> }<span class="strong">{{ r.cat.name }}</span></span></td>
+              <td [attr.data-label]="'common.description' | t" class="hide-phone muted">{{ r.cat.description || '—' }}</td>
+              <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="r.cat.active ? 'ACTIVE' : 'INACTIVE'" /></td>
+              <td class="actions">
+                <button *appCan="'CATEGORY_MANAGE'" type="button" class="btn btn-sm" (click)="open(r.cat)"><app-icon name="edit" [size]="16" /> {{ 'common.edit' | t }}</button>
+                <button *appCan="'CATEGORY_MANAGE'" type="button" class="btn btn-sm btn-ghost" (click)="toDelete.set(r.cat)" [attr.aria-label]="'common.delete' | t"><app-icon name="trash" [size]="16" /></button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (editing()) {
+  <app-modal [title]="(editing() === 'new' ? 'categories.add' : 'categories.edit') | t" (closed)="editing.set(null)">
+    <form id="catForm" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      @if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+      <div class="field"><label for="cn" class="req">{{ 'common.name' | t }}</label><input id="cn" type="text" formControlName="name"></div>
+      <div class="field"><label for="cp">{{ 'categories.parent' | t }}</label>
+        <select id="cp" formControlName="parentId">
+          <option value="">{{ 'common.none' | t }}</option>
+          @for (r of parentChoices(); track r.cat.id) { <option [value]="r.cat.id">{{ r.depth > 0 ? '– '.repeat(r.depth) : '' }}{{ r.cat.name }}</option> }
+        </select>
+      </div>
+      <div class="field"><label for="cd">{{ 'common.description' | t }}</label><textarea id="cd" formControlName="description"></textarea></div>
+      <label class="check"><input type="checkbox" formControlName="active"> {{ 'common.active' | t }}</label>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="editing.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="catForm" class="btn btn-primary" [disabled]="busy()">{{ 'common.save' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+@if (toDelete(); as c) {
+  <app-confirm-dialog [title]="'common.delete' | t" [message]="'categories.confirmDelete' | t: { name: c.name }" [danger]="true"
+                      [confirmLabel]="'common.delete' | t" [busy]="busy()" (confirmed)="remove()" (cancelled)="toDelete.set(null)" />
+}

@@ -1,0 +1,5 @@
+@if (src() && !failed()) {
+  <img [src]="src()" [alt]="name()" [style.object-fit]="fit()" loading="lazy" decoding="async" referrerpolicy="no-referrer" (error)="onError()">
+} @else {
+  <span class="ph" [style.--h]="hue()" aria-hidden="true">{{ initials() }}</span>
+}

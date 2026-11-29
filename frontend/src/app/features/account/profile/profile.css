@@ -1,0 +1,3 @@
+:host { display: block; }
+.perms { display: flex; flex-wrap: wrap; gap: 6px; }
+.pw { margin-top: 16px; }

@@ -1,0 +1,26 @@
+<h3>{{ 'audit.runs.title' | t }}</h3>
+@if (runs().length === 0) {
+  <p class="muted">{{ 'audit.runs.none' | t }}</p>
+} @else {
+  <div class="table-wrap">
+    <table class="table responsive">
+      <thead><tr>
+        <th>{{ 'common.date' | t }}</th><th>{{ 'audit.runs.result' | t }}</th><th class="num">{{ 'audit.integrity.records' | t }}</th>
+        <th class="hide-tablet-down">{{ 'audit.integrity.kind' | t }}</th>
+      </tr></thead>
+      <tbody>
+        @for (r of runs(); track r.id) {
+          <tr>
+            <td [attr.data-label]="'common.date' | t" class="nowrap">{{ r.runAt | dt }}</td>
+            <td [attr.data-label]="'audit.runs.result' | t">
+              @if (r.ok) { <span class="badge badge-success">{{ 'audit.runs.ok' | t }}</span> }
+              @else { <span class="badge badge-danger">{{ 'audit.runs.broken' | t }}</span>@if (r.problems) { <div class="small">{{ r.problems }}</div> } }
+            </td>
+            <td [attr.data-label]="'audit.integrity.records' | t" class="num">{{ r.checked }}</td>
+            <td class="hide-tablet-down">{{ r.kind === 'MANUAL' ? ('audit.reports.manual' | t) : ('audit.reports.auto' | t) }}{{ r.runBy && r.kind === 'MANUAL' ? ' · ' + r.runBy : '' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

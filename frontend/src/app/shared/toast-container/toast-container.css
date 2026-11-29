@@ -1,0 +1,17 @@
+.toasts {
+  position: fixed; z-index: 3000; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px;
+  width: min(380px, calc(100vw - 32px));
+}
+.toast {
+  display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 10px; color: #fff;
+  box-shadow: var(--shadow-lg); background: #33415c; animation: in 0.2s ease-out;
+}
+.toast.ok { background: #138a4b; }
+.toast.err { background: #c93030; }
+.toast.inf { background: #1d6fb8; }
+.msg { flex: 1; word-break: break-word; }
+.x { background: none; border: 0; color: inherit; cursor: pointer; padding: 2px; opacity: 0.8; }
+.x:hover { opacity: 1; }
+@keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* on phones the toasts sit above the bottom navigation bar */
+@media (max-width: 639px) { .toasts { left: 16px; right: 16px; bottom: 76px; width: auto; } }

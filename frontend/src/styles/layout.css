@@ -1,0 +1,31 @@
+/* Page building blocks that adapt to the screen. Breakpoints:
+   phone < 640px | tablet 640-1023px | laptop 1024-1439px | desktop >= 1440px */
+.page { width: 100%; max-width: 1400px; margin: 0 auto; }
+.stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.spread { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.grow { flex: 1 1 auto; }
+
+/* auto-fitting grids: as many columns as fit, so phones get 1 and wide screens get more */
+.grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.grid-wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.grid-2 { display: grid; gap: var(--space-4); grid-template-columns: 1fr; }
+.grid-3 { display: grid; gap: var(--space-4); grid-template-columns: 1fr; }
+
+@media (min-width: 640px) {
+  .grid-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .two-col { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-4); align-items: start; }
+}
+@media (max-width: 1023px) {
+  .two-col { display: flex; flex-direction: column; gap: var(--space-4); }
+}
+
+/* show / hide by device */
+@media (max-width: 639px) { .hide-phone { display: none !important; } }
+@media (max-width: 1023px) { .hide-tablet-down { display: none !important; } }
+@media (min-width: 640px) { .only-phone { display: none !important; } }
+@media (min-width: 1024px) { .only-tablet-down { display: none !important; } }

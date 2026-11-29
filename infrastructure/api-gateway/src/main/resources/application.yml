@@ -1,0 +1,6 @@
+# Minimal bootstrap; everything else comes from the Config Server (config-repo/api-gateway.yml)
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"

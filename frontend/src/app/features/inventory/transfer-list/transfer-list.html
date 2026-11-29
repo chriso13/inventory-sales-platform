@@ -1,0 +1,124 @@
+<app-page-header [title]="'transfers.title' | t" [subtitle]="'transfers.subtitle' | t">
+  <a class="btn" routerLink="/inventory"><app-icon name="refresh" /> {{ 'nav.inventory' | t }}</a>
+  @if (auth.branchId()) {
+    <button *appCan="'TRANSFER_REQUEST'" type="button" class="btn btn-primary" (click)="openCreate()"><app-icon name="plus" /> {{ 'transfers.new' | t }}</button>
+  }
+</app-page-header>
+
+<div class="card card-flush">
+  @if (loading() && !data()) {
+    <div class="loading"><span class="spinner"></span></div>
+  } @else if (data(); as d) {
+    @if (d.items.length === 0) {
+      <div class="empty"><span class="icon">🚚</span>{{ 'transfers.empty' | t }}</div>
+    } @else {
+      <div class="table-wrap">
+        <table class="table responsive">
+          <thead>
+            <tr>
+              <th>{{ 'transfers.number' | t }}</th><th>{{ 'transfers.route' | t }}</th><th>{{ 'transfers.items' | t }}</th>
+              <th>{{ 'common.status' | t }}</th><th class="hide-tablet-down">{{ 'transfers.requestedAt' | t }}</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of d.items; track t.id) {
+              <tr>
+                <td [attr.data-label]="'transfers.number' | t" class="mono">{{ t.number }}</td>
+                <td [attr.data-label]="'transfers.route' | t"><span class="strong">{{ branchName(t.fromBranchId) }}</span> → <span class="strong">{{ branchName(t.toBranchId) }}</span></td>
+                <td [attr.data-label]="'transfers.items' | t">
+                  @for (l of t.lines; track l.productId) {
+                    <div class="small"><span class="mono">{{ l.sku }}</span> × {{ l.quantity }}@if (l.receivedQuantity !== null && l.receivedQuantity !== l.quantity) { <span class="muted"> ({{ 'transfers.received' | t }}: {{ l.receivedQuantity }})</span> }</div>
+                  }
+                  @if (t.rejectReason) { <div class="muted small">{{ t.rejectReason }}</div> }
+                </td>
+                <td [attr.data-label]="'common.status' | t"><app-status-badge [status]="t.status" /></td>
+                <td [attr.data-label]="'transfers.requestedAt' | t" class="hide-tablet-down">{{ t.requestedAt | dt }}<div class="muted small">{{ t.requestedBy }}</div></td>
+                <td class="actions">
+                  @if (t.status === 'REQUESTED' && t.fromBranchId === auth.branchId()) {
+                    <button *appCan="'TRANSFER_APPROVE'" type="button" class="btn btn-sm btn-primary" [disabled]="busy()" (click)="approve(t)">{{ 'transfers.approve' | t }}</button>
+                    <button *appCan="'TRANSFER_APPROVE'" type="button" class="btn btn-sm" (click)="openReject(t)">{{ 'transfers.reject' | t }}</button>
+                    <button *appCan="'TRANSFER_REQUEST'" type="button" class="btn btn-sm btn-ghost" [disabled]="busy()" (click)="cancel(t)">{{ 'common.cancel' | t }}</button>
+                  }
+                  @if (t.status === 'APPROVED' && t.toBranchId === auth.branchId()) {
+                    <button *appCan="'TRANSFER_RECEIVE'" type="button" class="btn btn-sm btn-primary" (click)="openReceive(t)">{{ 'transfers.receive' | t }}</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pager"><app-pagination [data]="d" (pageChange)="goTo($event)" /></div>
+    }
+  }
+</div>
+
+@if (creating()) {
+  <app-modal [title]="'transfers.new' | t" size="lg" (closed)="creating.set(false)">
+    <form id="transferForm" [formGroup]="createForm" (ngSubmit)="submitCreate()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field">
+        <label for="to" class="req">{{ 'transfers.to' | t }}</label>
+        <select id="to" formControlName="toBranchId">
+          <option value="">{{ 'transfers.chooseBranch' | t }}</option>
+          @for (b of destinations(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
+        </select>
+      </div>
+      @for (l of lines(); track $index) {
+        <div class="field" style="display:flex; gap:8px; align-items:flex-end">
+          <div style="flex:1">
+            <label [for]="'p' + $index" [class.req]="$index === 0">{{ 'inventory.product' | t }}</label>
+            <select [id]="'p' + $index" [value]="l.productId" (change)="setLine($index, { productId: $any($event.target).value })">
+              <option value="">{{ 'transfers.chooseProduct' | t }}</option>
+              @for (s of stock(); track s.productId) { <option [value]="s.productId">{{ s.sku }} · {{ s.productName }} ({{ s.availableQuantity }})</option> }
+            </select>
+          </div>
+          <div style="width:110px">
+            <label [for]="'q' + $index">{{ 'inventory.quantity' | t }}</label>
+            <input [id]="'q' + $index" type="number" min="1" step="1" inputmode="numeric" [value]="l.quantity" (input)="setLine($index, { quantity: +$any($event.target).value })">
+          </div>
+          @if (lines().length > 1) {
+            <button type="button" class="btn btn-sm btn-ghost" (click)="removeLine($index)" [attr.aria-label]="'common.remove' | t"><app-icon name="trash" [size]="16" /></button>
+          }
+        </div>
+      }
+      <button type="button" class="btn btn-sm" (click)="addLine()"><app-icon name="plus" [size]="16" /> {{ 'transfers.addLine' | t }}</button>
+      <div class="field"><label for="nt">{{ 'transfers.notes' | t }}</label><input id="nt" type="text" formControlName="notes"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="creating.set(false)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="transferForm" class="btn btn-primary" [disabled]="busy()">{{ 'transfers.request' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (rejecting(); as t) {
+  <app-modal [title]="'transfers.reject' | t" size="sm" (closed)="rejecting.set(null)">
+    <p class="muted"><span class="mono">{{ t.number }}</span></p>
+    <form id="rejectForm" [formGroup]="rejectForm" (ngSubmit)="submitReject()" novalidate>
+      @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+      <div class="field"><label for="rr" class="req">{{ 'inventory.reason' | t }}</label><input id="rr" type="text" formControlName="reason"></div>
+    </form>
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="rejecting.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="submit" form="rejectForm" class="btn btn-primary" [disabled]="busy()">{{ 'transfers.reject' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
+
+@if (receiving(); as t) {
+  <app-modal [title]="'transfers.receive' | t" (closed)="receiving.set(null)">
+    <p class="muted"><span class="mono">{{ t.number }}</span> · {{ branchName(t.fromBranchId) }} → {{ branchName(t.toBranchId) }}<br>{{ 'transfers.receiveHint' | t }}</p>
+    @if (error()) { <div class="alert alert-danger" role="alert">{{ error() }}</div> }
+    @for (l of t.lines; track l.productId) {
+      <div class="field" style="display:flex; gap:8px; align-items:center">
+        <div style="flex:1"><span class="mono">{{ l.sku }}</span> {{ l.productName }}<div class="muted small">{{ 'transfers.sent' | t }}: {{ l.quantity }}</div></div>
+        <input type="number" min="0" [max]="l.quantity" step="1" inputmode="numeric" style="width:110px" [value]="l.quantity" (input)="setReceived(l.productId, $any($event.target).value)" [attr.aria-label]="'transfers.received' | t">
+      </div>
+    }
+    <ng-container slot="footer">
+      <button type="button" class="btn" (click)="receiving.set(null)">{{ 'common.cancel' | t }}</button>
+      <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submitReceive()">{{ 'transfers.confirmReceipt' | t }}</button>
+    </ng-container>
+  </app-modal>
+}
